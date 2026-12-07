@@ -6,6 +6,9 @@ The recommended input for lab users: one Excel workbook for up to 12 subjects, u
 desktop shortcuts (launcher/README.md). Data entry only: all PK parameters come from PKNCA/aNCA.
 Only the orange (required) and grey (optional) cells can be edited; the sheets are protected
 without password against accidental changes of the layout (Review → Unprotect Sheet).
+Dates and times are typed as year-month-day, e.g. `2024-02-06 11:30`, which Excel recognises in
+every Windows regional format (`06.02.2024 11:30` only with German settings); they are shown as
+`06.02.2024 11:30`.
 
 | Sheet | Content |
 |---|---|

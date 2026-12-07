@@ -11,6 +11,8 @@ source("R/lab_workbook.R")
 COL <- list(req = "FFFFD9B3", opt = "FFEDEDED", calc = "FFF7F7F7", head = "FFDDEBF7", block = "FF1F4E79",
             missing = "FFFFC7CE")
 DT_FMT <- "dd.mm.yyyy hh:mm"
+# Typed as year-month-day, Excel recognises a date in every Windows regional format; dd.mm.yyyy only in German.
+DATE_HINT <- "Dates: type e.g. 2024-02-06 11:30 (year-month-day); they are shown as 06.02.2024 11:30."
 
 excel_serial <- function(x) as.numeric(x) / 86400 + 25569   # POSIXct (UTC wall clock) -> Excel serial
 
@@ -27,7 +29,9 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
   date_valid <- function(sheet, dims) {
     wb$add_data_validation(sheet, dims = dims, type = "date", operator = "between",
                            value = as.Date(c("2000-01-01", "2099-12-31")), error_title = "Date and time",
-                           error = "Enter date and time, e.g. 06.02.2024 11:30")
+                           error = paste("Type date and time as year-month-day, e.g. 2024-02-06 11:30 (works on every PC;",
+                                         "06.02.2024 11:30 only with German Windows settings)."),
+                           prompt_title = "Date and time", prompt = "e.g. 2024-02-06 11:30 (year-month-day)")
     wb$add_numfmt(sheet, dims = dims, numfmt = DT_FMT)
   }
   num_valid <- function(sheet, dims, what) {
@@ -44,7 +48,7 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
   txt(s, LAB_WB$version_cell, LAB_WB$version)
   wb$add_font(s, dims = LAB_WB$version_cell, color = openxlsx2::wb_color("FF808080"), size = 8)
   txt(s, "A2", paste("Orange = fill in, grey = optional, white = calculated. One row per subject;",
-                     "the subject number links the row to the blocks on the sheets blood, plasma and urine."))
+                     "the subject number links the row to the blocks on the sheets blood, plasma and urine.", DATE_HINT))
   wb$add_font(s, dims = "A2", italic = TRUE)
   st <- LAB_WB$study
   txt(s, paste0("A", st[["studyid"]]), c("Study ID", "Drug", "Radionuclide", "t½phys (h)"))
@@ -135,7 +139,7 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
     txt(sheet, "A1", sprintf("%s: activity concentration per sample, one block per subject", sheet))
     bold(sheet, "A1", size = 14)
     txt(sheet, "A2", paste("Enter sampling date&time and the activity concentration at sampling time (not decay-corrected",
-                           "to injection; BLQ if below the quantification limit). Leave unused rows empty."))
+                           "to injection; BLQ if below the quantification limit). Leave unused rows empty.", DATE_HINT))
     wb$add_font(sheet, dims = "A2", italic = TRUE)
     heads <- c("Time point", "Nominal time (h)", "Sampling date&time", "Time post-injection (h)",
                "Activity concentration at sampling (kBq/mL)", "Decay-corrected to injection (kBq/mL)", "Comment")
@@ -182,7 +186,7 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
   bold(u, "A1", size = 14)
   txt(u, "A2", paste("Enter per collection: end date&time, total volume and activity concentration at the end of",
                      "collection (not decay-corrected to injection). The start is pre-filled with the end of the",
-                     "previous collection (first: injection); overwrite it if different."))
+                     "previous collection (first: injection); overwrite it if different.", DATE_HINT))
   wb$add_font(u, dims = "A2", italic = TRUE)
   heads <- c("Interval", "Nominal start (h)", "Nominal end (h)", "Collection start date&time", "Collection end date&time",
              "Start post-injection (h)", "End post-injection (h)", "Total urine volume (mL)",
