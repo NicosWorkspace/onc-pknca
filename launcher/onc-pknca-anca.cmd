@@ -5,17 +5,18 @@ setlocal
 cd /d "%~dp0.."
 title onc-pknca - aNCA (close this window to stop aNCA)
 
-set "RSCRIPT="
 for /f "delims=" %%v in (VERSION) do set "ONC_VERSION=%%v"
-if exist "C:\Program Files\R\R-4.6.1\bin\Rscript.exe" set "RSCRIPT=C:\Program Files\R\R-4.6.1\bin\Rscript.exe"
-if not defined RSCRIPT for /f "delims=" %%r in ('where Rscript 2^>nul') do if not defined RSCRIPT set "RSCRIPT=%%r"
+call "%~dp0find-r.cmd"
 if not defined RSCRIPT (
-  echo R was not found. Ask the system owner to install R 4.6.1 ^(README.md, Quick start^).
-  pause
+  echo R 4.6 was not found. Ask the system owner to install R 4.6.x ^(README.md, Quick start^).
+  echo.
+  echo Press any key to close this window.
+  pause >nul
   exit /b 1
 )
 
 echo onc-pknca %ONC_VERSION%
+echo R: %RSCRIPT%
 echo Checking the PK workbook and preparing the data ...
 echo.
 set "ONC_PKNCA_GUI=1"

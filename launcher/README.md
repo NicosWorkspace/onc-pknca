@@ -16,19 +16,26 @@ and clear the entries, or delete `data-raw\study\PK_workbook.xlsx`; the next dou
 
 ## Install (once per user and checkout)
 
-Prerequisite: the Quick start in the main README is done (R 4.6.1, `renv::restore()`).
+Prerequisite: the Quick start in the main README is done (R 4.6.x, `renv::restore()`).
+
+In Explorer, open the folder `launcher` of this checkout and **double-click
+`install-shortcuts.cmd`**. A window shows the created shortcuts; press a key to close it.
+(Double-clicking `install_shortcut.ps1` does not work: Windows opens `.ps1` files in an editor.)
+From a terminal in the project folder, the same is:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File launcher\install_shortcut.ps1
 ```
 
-The shortcuts point to this folder; run the script again after moving or re-cloning it.
+The shortcuts point to this folder; run the installer again after moving or re-cloning it.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `onc-pknca-anca.cmd` | finds R 4.6.1 (else `Rscript` on PATH), sets `ONC_PKNCA_GUI=1`, runs `R/run_workbook.R` |
+| `onc-pknca-anca.cmd` | finds R (`find-r.cmd`), sets `ONC_PKNCA_GUI=1`, runs `R/run_workbook.R` |
+| `find-r.cmd` | finds Rscript.exe of R 4.6: 4.6.1 first, else the newest 4.6.x (all-users or per-user install), else the R registered by the installer if 4.6.x, else `Rscript` on PATH |
 | `open-pk-workbook.cmd` | creates the workbook from the template if missing and opens it |
+| `install-shortcuts.cmd` | double-click installer: runs `install_shortcut.ps1` and shows the result |
 | `install_shortcut.ps1` | creates both desktop shortcuts |
 | `onc-pknca.ico`, `make_icon.ps1` | icon and the script that generated it |
