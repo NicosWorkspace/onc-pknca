@@ -62,3 +62,39 @@ test_that("both input formats give the same ADNCA (decay-corrected and effective
     expect_true(all(m$AVAL.y[m$BLQFL.y == "N"] > 0))
   }
 })
+
+test_that("gamma counter data in .xlsx with Excel date-time cells give the same ADNCA", {
+  xlsx <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(xlsx))
+  # date-time columns as real Excel date-time cells, as a gamma counter export would have them
+  sheets <- list(SAMPLES = read_input(file.path(project_root, "data-raw", "dummy_gamma_counts.csv")),
+                 DOSING = read_input(file.path(project_root, "data-raw", "dummy_dosing.csv")))
+  sheets <- lapply(sheets, function(df) {
+    dt <- grep("_DATETIME$", names(df), value = TRUE)
+    df[dt] <- lapply(df[dt], parse_datetime)
+    df
+  })
+  openxlsx2::write_xlsx(sheets, xlsx, na.strings = "")
+  expect_s3_class(openxlsx2::read_xlsx(xlsx, sheet = "DOSING")$INJECTION_DATETIME, "POSIXct")
+  from_csv <- run_preprocess_copy(list(input = list(format = "gamma_counts")))
+  from_xlsx <- run_preprocess_copy(list(input = list(
+    format = "gamma_counts", samples = xlsx, samples_sheet = "SAMPLES", dosing = xlsx, dosing_sheet = "DOSING"
+  )))
+  expect_identical(from_xlsx, from_csv)
+})
+
+test_that("read_input: text in number columns stops with the row, empty rows are dropped", {
+  xlsx <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(xlsx))
+  wb <- openxlsx2::wb_workbook()$add_worksheet("A")
+  wb$add_data(x = data.frame(ID = c("001", "002", NA, "003"), TIME_H = c("0.5", "1,5", NA, "n.a."),
+                             DT = as.POSIXct(c("2026-01-16 00:00:00", NA, NA, "2026-01-16 09:30:00"), tz = "UTC")),
+              na.strings = "")
+  wb$save(xlsx)
+
+  expect_error(read_input(xlsx, numeric = "TIME_H"), 'row 3 ("1,5"), 5 ("n.a."). Use a decimal point', fixed = TRUE)
+  d <- read_input(xlsx)
+  expect_equal(d$ID, c("001", "002", "003"))                                  # empty row 4 dropped, "001" kept
+  expect_equal(d$DT, c("2026-01-16 00:00:00", NA, "2026-01-16 09:30:00"))   # midnight keeps its time
+  expect_error(read_input(sub("xlsx$", "txt", xlsx)), "must be .csv or .xlsx")
+})

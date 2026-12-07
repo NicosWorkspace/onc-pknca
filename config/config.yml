@@ -24,6 +24,13 @@ decay_correction:
 # Two input formats (see templates/README.md):
 #   concentrations : activity concentrations per sample vs. time after injection (h), e.g. from the lab
 #   gamma_counts   : raw gamma counter data (counts, background, calibration, date-times)
+# Each file can be .csv or .xlsx. For .xlsx, the optional *_sheet key names the sheet (default: the
+# first sheet); samples and dosing can be two sheets of one workbook, e.g.
+#   concentrations: "data-raw/study/pk_input.xlsx"
+#   concentrations_sheet: "CONCENTRATIONS"
+#   concentrations_dosing: "data-raw/study/pk_input.xlsx"
+#   concentrations_dosing_sheet: "DOSING"
+# For manual data entry use the lab PK workbook (templates/pk_lab_workbook.xlsx, R/run_workbook.R).
 input:
   format: "concentrations"
   # format "concentrations"
@@ -67,6 +74,7 @@ units:
 
 nca:
   auc_method: "lin up/log down"     # "lin up/log down" | "linear" | "lin-log"
+  partial_auc_end_h: 24             # partial AUC from dose to this time (h), reported as AUC0-<end>
   c0_imputation: "auto"             # auto (bolus -> start_logslope, infusion -> start_conc0) | start_logslope | start_conc0 | none
   min_hl_points: 3                  # minimum points in terminal phase regression
   allow_tmax_in_half_life: false

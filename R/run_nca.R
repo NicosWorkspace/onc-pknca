@@ -6,6 +6,8 @@
 #           output/nca_summary.csv             descriptive statistics per matrix and parameter
 #           output/lambda_z_diagnostics.csv    terminal-phase regression details + quality flags
 #           output/lambda_z_plots.pdf          log-linear plots with the selected regression points
+#           output/bp_auc_ratio.csv           whole blood-to-plasma AUC ratio per subject (AUC0-t, AUC0-24, AUC0-inf)
+#           output/bp_auc_ratio_summary.csv   descriptive statistics of the AUC ratios
 #           output/urine_intervals.csv         Ae and fe per collection interval, cumulative Ae / fe
 #           output/urine_summary.csv           descriptive statistics per interval
 #           output/urine_rmax.csv              Rmax (max. excretion rate) and TRmax per subject (+ summary)
@@ -16,7 +18,7 @@ source("R/functions.R")
 source("R/io.R")
 source("R/nca.R")
 
-cfg <- load_config("config/config.yml")
+cfg <- load_config()
 if (!file.exists("data/adnca.csv")) source("R/preprocess.R")
 adnca <- utils::read.csv("data/adnca.csv", stringsAsFactors = FALSE)
 if (any(adnca$DECAYCFL != (if (cfg$decay_correction$to_injection) "Y" else "N"))) {
@@ -31,6 +33,8 @@ urine <- adnca[adnca$PCSPEC == "URINE", ]
 # ---- blood and plasma --------------------------------------------------------------------------
 
 res_df <- run_systemic_nca(systemic, dose, cfg)
+PARAM_LABELS[["auc.partial"]] <- partial_auc_label(cfg)
+PARAM_LABELS[["half.life"]] <- if (cfg$decay_correction$to_injection) "t1/2 biological" else "t1/2 effective"
 res_df$PARAMETER <- unname(PARAM_LABELS[res_df$PPTESTCD])
 write_output(res_df, "output/nca_parameters_long.csv", cfg)
 
@@ -38,18 +42,27 @@ id_cols <- c("PCSPEC", "USUBJID")
 wide <- pivot_results(res_df, id_cols)
 wide$FLAGS <- nca_flags(wide, cfg)
 units <- param_units(res_df)
-report <- wide[, c(id_cols, intersect(SYSTEMIC_PARAMS, names(wide)), "FLAGS")]
+report <- wide[, c(id_cols, intersect(REPORT_PARAMS, names(wide)), "FLAGS")]
 names(report) <- ifelse(names(report) %in% names(units),
                         sprintf("%s [%s]", PARAM_LABELS[names(report)], units[names(report)]), names(report))
 write_output(report[order(report$PCSPEC, report$USUBJID), ], "output/nca_parameters.csv", cfg)
 
-summary_params <- c("cmax", "tmax", "auclast", "aucinf.obs", "aucpext.obs", "lambda.z", "half.life", "cl.obs", "vz.obs")
+summary_params <- c("cmax", "tmax", "auclast", "auc.partial", "aucinf.obs", "aucpext.obs", "lambda.z", "half.life",
+                    "half.life.eff", "half.life.bio", "cl.obs", "vz.obs")
 long_sum <- res_df[res_df$PPTESTCD %in% summary_params, ]
 nca_sum <- summarise_by(long_sum, c("PCSPEC", "PPTESTCD"), "PPSTRES")
 nca_sum <- cbind(nca_sum[, 1:2], PARAMETER = unname(PARAM_LABELS[nca_sum$PPTESTCD]),
                  UNIT = unname(units[nca_sum$PPTESTCD]), nca_sum[, -(1:2)])
 nca_sum <- nca_sum[order(nca_sum$PCSPEC, match(nca_sum$PPTESTCD, summary_params)), ]
 write_output(nca_sum, "output/nca_summary.csv", cfg)
+
+# Whole blood-to-plasma AUC ratio per subject (subjects with both matrices).
+bp_auc <- bp_auc_ratio(wide, cfg)
+if (nrow(bp_auc)) {
+  write_output(bp_auc, "output/bp_auc_ratio.csv", cfg)
+  bp_long <- do.call(rbind, lapply(names(bp_auc)[-1], function(v) data.frame(PARAMETER = v, VALUE = bp_auc[[v]])))
+  write_output(summarise_by(bp_long[!is.na(bp_long$VALUE), ], "PARAMETER", "VALUE"), "output/bp_auc_ratio_summary.csv", cfg)
+}
 
 diag_cols <- c("lambda.z", "half.life", "r.squared", "adj.r.squared", "lambda.z.n.points",
                "lambda.z.time.first", "tlast", "span.ratio", "aucpext.obs")
@@ -120,5 +133,5 @@ if (nrow(urine)) {
   write_output(clr_sum, "output/renal_clearance_summary.csv", cfg)
 }
 
-write_run_info("output/run_info_nca.txt", cfg, c("data/adnca.csv", "config/config.yml"), step = "R/run_nca.R")
+write_run_info("output/run_info_nca.txt", cfg, c("data/adnca.csv", cfg$config_file), step = "R/run_nca.R")
 message("NCA done.")

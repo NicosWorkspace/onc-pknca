@@ -7,20 +7,24 @@
 TIME_UNIT_TO_H <- c(s = 1 / 3600, min = 1 / 60, h = 1, d = 24)
 BLQ_RULES <- c("pre_zero_post_missing", "zero", "missing", "half_lloq")
 
-load_config <- function(path = "config/config.yml") {
+# Default: config/config.yml, or the file named in the environment variable ONC_PKNCA_CONFIG
+# (set by R/run_workbook.R for the study configuration derived from the PK workbook).
+load_config <- function(path = Sys.getenv("ONC_PKNCA_CONFIG", "config/config.yml")) {
   cfg <- yaml::read_yaml(path)
   unit <- cfg$nuclide$half_life_unit
   if (!unit %in% names(TIME_UNIT_TO_H)) {
     stop("nuclide$half_life_unit must be one of: ", paste(names(TIME_UNIT_TO_H), collapse = ", "))
   }
   cfg$nuclide$half_life_h <- cfg$nuclide$half_life * TIME_UNIT_TO_H[[unit]]
+  cfg$config_file <- path
   stopifnot(
     cfg$input$format %in% c("concentrations", "gamma_counts"),
     cfg$units$dose == "MBq",            # dosing file columns are in MBq
     is.logical(cfg$decay_correction$to_injection),
     cfg$blq$rule %in% BLQ_RULES,
     cfg$blq$rule_urine %in% BLQ_RULES,
-    cfg$nca$c0_imputation %in% c("auto", "start_logslope", "start_conc0", "none")
+    cfg$nca$c0_imputation %in% c("auto", "start_logslope", "start_conc0", "none"),
+    is.numeric(cfg$nca$partial_auc_end_h), length(cfg$nca$partial_auc_end_h) == 1, cfg$nca$partial_auc_end_h > 0
   )
   cfg
 }
@@ -38,6 +42,64 @@ decay_label <- function(to_injection) {
 #' e.g. unit_factor("kBq/mL", "MBq/mL") = 0.001.
 unit_factor <- function(from, to) {
   as.numeric(units::set_units(units::set_units(1, from, mode = "standard"), to, mode = "standard"))
+}
+
+# ---- input files -------------------------------------------------------------------------------
+
+#' Columns that must hold numbers, per input table (names as the config keys). CONC is not listed:
+#' it may also hold BLQ text and is checked in R/preprocess.R.
+INPUT_NUMERIC <- list(
+  concentrations = c("NOMINAL_START_H", "NOMINAL_TIME_H", "START_TIME_H", "TIME_H", "URINE_VOLUME_ML"),
+  concentrations_dosing = c("AGE", "WEIGHT_KG", "NET_INJECTED_MBQ", "INFUSION_DURATION_MIN"),
+  samples = c("NOMINAL_START_H", "NOMINAL_TIME_H", "URINE_VOLUME_ML", "ALIQUOT_VOLUME_ML", "ALIQUOT_WEIGHT_G",
+              "DILUTION_FACTOR", "COUNT_TIME_MIN", "GROSS_COUNTS", "BACKGROUND_CPM", "CAL_CPM_PER_BQ"),
+  dosing = c("AGE", "WEIGHT_KG", "INFUSION_DURATION_MIN", "SYRINGE_PRE_MBQ", "SYRINGE_RESIDUAL_MBQ")
+)
+
+#' Read an input table from .csv or .xlsx (`sheet`: name or number, default the first sheet).
+#' - Completely empty rows are dropped (Excel keeps formatted empty rows).
+#' - Text cells are trimmed; Excel date-time cells become "YYYY-MM-DD HH:MM:SS" text (UTC wall
+#'   clock, as in the CSV files).
+#' - `numeric` columns must be numbers: text such as "1,5" (decimal comma) or "n.a." stops with the
+#'   file row, instead of silently turning into NA.
+read_input <- function(path, sheet = NULL, numeric = character()) {
+  ext <- tolower(tools::file_ext(path))
+  if (ext == "csv") {
+    df <- utils::read.csv(path, stringsAsFactors = FALSE, na.strings = c("", "NA"), strip.white = TRUE)
+    rows <- seq_len(nrow(df)) + 1
+  } else if (ext == "xlsx") {
+    df <- openxlsx2::read_xlsx(path, sheet = if (is.null(sheet)) 1 else sheet, na.strings = c("", "NA"))
+    rows <- as.integer(rownames(df))
+    for (col in names(df)) {
+      x <- df[[col]]
+      if (inherits(x, "POSIXct")) x <- format(x, "%Y-%m-%d %H:%M:%S", tz = "UTC")
+      if (inherits(x, "Date")) stop(path, ", column ", col, ": date without time; enter date and time")
+      if (is.character(x)) {
+        x <- trimws(x)
+        x[x == ""] <- NA
+      }
+      df[[col]] <- x
+    }
+  } else {
+    stop("Input files must be .csv or .xlsx: ", path)
+  }
+  keep <- rowSums(!is.na(df)) > 0
+  df <- df[keep, , drop = FALSE]
+  rows <- rows[keep]
+  rownames(df) <- NULL
+  for (col in intersect(numeric, names(df))) {
+    if (is.numeric(df[[col]])) next
+    x <- trimws(as.character(df[[col]]))
+    num <- suppressWarnings(as.numeric(x))
+    bad <- !is.na(x) & is.na(num)
+    if (any(bad)) {
+      stop(path, ", column ", col, ": not a number in row ",
+           paste(sprintf("%d (\"%s\")", rows[bad], x[bad]), collapse = ", "),
+           if (any(grepl(",", x[bad], fixed = TRUE))) ". Use a decimal point, not a comma" else "")
+    }
+    df[[col]] <- num
+  }
+  df
 }
 
 # ---- time and decay ----------------------------------------------------------------------------

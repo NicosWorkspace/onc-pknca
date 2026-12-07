@@ -7,7 +7,7 @@ suppressPackageStartupMessages(library(aNCA))   # attached: PKNCA finds aNCA's i
 library(dplyr, warn.conflicts = FALSE)
 source("R/functions.R")
 source("R/nca.R")
-cfg <- load_config("config/config.yml")
+cfg <- load_config()
 
 # 1) Upload: aNCA::read_pk() is what the "Upload" tab calls.
 raw <- read_pk("data/adnca.csv")

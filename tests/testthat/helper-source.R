@@ -3,6 +3,8 @@
 project_root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
 source(file.path(project_root, "R", "functions.R"))
 source(file.path(project_root, "R", "nca.R"))
+source(file.path(project_root, "R", "io.R"))
+source(file.path(project_root, "R", "lab_workbook.R"))
 
 #' Project config with MBq/mL as concentration unit (the hand calculations use MBq/mL);
 #' further overrides via `...`.

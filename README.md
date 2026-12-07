@@ -6,8 +6,12 @@ data (total radioactivity in whole blood, plasma and urine after a single IV adm
 
 **Status: test setup, not a validated system.** It is built so that it can grow into one:
 version-locked packages (`renv.lock`), scripted and parameterised (`config/config.yml`),
-traceable outputs (`output/run_info_*.txt` with git commit, package versions, input checksums),
-unit tests, and git history. Only synthetic data is in the repository.
+traceable outputs (`output/run_info_*.txt` with version, release status, user, git commit,
+package versions, input checksums), unit tests, and git history. Only synthetic data is in the
+repository.
+
+Version: see [VERSION](VERSION), release notes in [NEWS.md](NEWS.md), versioning and release
+process in [docs/VERSIONING.md](docs/VERSIONING.md). 0.x is the test setup.
 
 | Component | Version |
 |---|---|
@@ -15,6 +19,25 @@ unit tests, and git history. Only synthetic data is in the repository.
 | PKNCA | 0.12.1 (same version as the Atorus OpenVal release) |
 | aNCA | 0.1.0 (CRAN) |
 | renv | 1.3.1 |
+
+## For lab users: PK workbook → aNCA
+
+Set up once per PC by the system owner (Quick start below, then
+`launcher\install_shortcut.ps1`). Then, for every analysis:
+
+1. Double-click **onc-pknca PK workbook** on the desktop. Excel opens the PK workbook (up to 12
+   subjects). Fill in the sheets **Subject**, **Schedule**, **blood**, **plasma** and **urine**
+   (orange cells), **save**, close Excel.
+2. Double-click **onc-pknca aNCA**. The workbook is checked, the data prepared, and aNCA opens in
+   the browser with the data loaded. If something in the workbook is wrong, a message names the
+   sheet, subject and row; correct it, save, and double-click again.
+3. In aNCA do the analysis and download the results ZIP and the settings file. Close the black
+   window "onc-pknca - aNCA" to stop aNCA.
+4. File the workbook, `output/run_info_workbook.txt`, `output/run_info_anca_<time>.txt`, the
+   results ZIP and the settings file in the study folder.
+
+Details: [templates/README.md](templates/README.md#lab-pk-workbook-pk_lab_workbookxlsx),
+[launcher/README.md](launcher/README.md).
 
 ## Quick start (Windows)
 
@@ -36,13 +59,15 @@ unit tests, and git history. Only synthetic data is in the repository.
 5. **Preprocess** the input data → `data/adnca.csv` + concentration and B:P tables in `output/`.
    Input is either decay-corrected concentrations (e.g. kBq/mL) vs. time after injection in h
    (`input: format: "concentrations"`, default) or raw gamma counter data (`"gamma_counts"`),
-   see [templates/README.md](templates/README.md):
+   as .csv or .xlsx tables (for manual entry: the lab PK workbook, see above), see [templates/README.md](templates/README.md):
    ```r
    source("R/preprocess.R")
    ```
-6. Either **GUI**: start aNCA and upload `data/adnca.csv` (see [Using aNCA](#using-anca-with-this-data)):
+6. Either **GUI**: start aNCA through the session record; `data/adnca.csv` is preloaded
+   (see [Using aNCA](#using-anca-with-this-data)). Double-click the desktop shortcut
+   **onc-pknca aNCA** (install once: [launcher/README.md](launcher/README.md)) or in R:
    ```r
-   aNCA::run_app()
+   source("R/start_anca.R")   # writes output/run_info_anca_<time>.txt, then starts aNCA
    ```
    or **script**: the same NCA plus urine parameters in code, results in `output/`:
    ```r
@@ -61,16 +86,23 @@ If R says it cannot write to the library during step 4, create the user library 
 
 ```
 config/config.yml           nuclide half-life, decay correction on/off, BLQ rule, LLOQ, units, NCA settings
-templates/                  CSV templates for both input formats (concentrations, gamma counts) + dosing
+templates/                  CSV templates for both input formats (concentrations, gamma counts) + dosing,
+                            pk_lab_workbook.xlsx (lab PK workbook, 12 subjects; make_pk_lab_workbook.R)
+data-raw/dummy_pk_lab_workbook.xlsx  the synthetic study entered in the lab PK workbook
 data-raw/make_dummy_data.R  generator of the synthetic study as raw gamma counts (seeded, reproducible)
 data-raw/make_dummy_concentrations.R  converts it to decay-corrected kBq/mL vs. h
 data-raw/dummy_*.csv        synthetic Lu-177 study: 8 subjects, blood + plasma + urine, both formats
 data-raw/study/             place for real study data - git-ignored, never commit it
 R/functions.R               decay correction, counts -> MBq/mL, dose, BLQ, B:P ratio, statistics
 R/nca.R                     PKNCA wrappers: blood/plasma NCA, urine Ae/fe, CLr
-R/io.R                      output writer (adds decay-correction mode) + run_info
+R/io.R                      output writer (adds decay-correction mode) + run_info, version and release status
+R/lab_workbook.R            lab PK workbook: layout + reader with plain-language checks
+R/run_workbook.R            script: PK workbook -> checks -> data/adnca.csv -> aNCA (one-click workflow)
 R/preprocess.R              script: raw data -> data/adnca.csv + tables
 R/run_nca.R                 script: NCA -> output/
+R/start_anca.R              script: aNCA session record + start of the GUI
+launcher/                   Windows desktop shortcuts: PK workbook, aNCA (launcher/README.md)
+VERSION, NEWS.md            version and release notes (docs/VERSIONING.md)
 tests/testthat/             unit tests
 tests/check_anca.R          headless aNCA compatibility check
 data/, output/              generated, git-ignored
@@ -108,6 +140,15 @@ data/, output/              generated, git-ignored
   Vz = CL/λz. For an IV bolus, C0 is back-extrapolated log-linearly from the first two samples
   and used **only** for AUC-based parameters (AUC, %extrap, CL, Vz); Cmax/Tmax are observed values.
   Quality flags (%AUCextrap > 20 %, adj. R² < 0.9, span ratio < 2) are reported, not used to delete values.
+* **AUC0-24** (partial AUC, end time `nca: partial_auc_end_h`, default 24 h): same C0 imputation
+  and AUC method as AUC0-t; the concentration at 24 h is interpolated between the neighbouring
+  samples with the AUC method (log-linear on a declining segment). Not reported (flag) if the last
+  sample is before 24 h, i.e. no extrapolation. In aNCA, partial AUCs are set up in the GUI (NCA setup).
+* **Biological and effective t½:** PKNCA gives the biological t½ from decay-corrected data (effective
+  t½ with `decay_correction: to_injection: false`). The other one is derived from λz and the physical
+  decay constant λp = ln 2 / t½phys: t½eff = ln 2 / (λz + λp), t½bio = ln 2 / (λz − λp) (not reported
+  if λz ≤ λp), i.e. 1/t½eff = 1/t½bio + 1/t½phys.
+* **Blood-to-plasma AUC ratio:** AUC(blood) / AUC(plasma) per subject for AUC0-t, AUC0-24 and AUC0-inf.
 * **Urine:** Ae per interval = C_urine × V_urine; cumulative Ae and fe (% of injected activity) via
   PKNCA (`ae`, `fe`) and cross-checked against the running sum; CLr = Ae(0–T) / plasma AUC(0–T),
   T = end of last collection, plasma AUC with the same C0 imputation and interpolation as the main NCA.
@@ -120,22 +161,32 @@ data/, output/              generated, git-ignored
 | File | Content |
 |---|---|
 | `data/adnca.csv` | ADNCA input for aNCA and `R/run_nca.R` |
+| `data/adnca.xlsx` | the same table as Excel (sheet `ADNCA`), for viewing; aNCA 0.1.0 cannot upload it (see below) |
 | `output/dose.csv` | net injected activity per subject |
 | `output/concentrations.csv` | full derivation per sample: counts, net cpm, MBq/mL at counting/sampling/reported, BLQ |
 | `output/concentration_summary.csv` | descriptive stats per matrix and nominal time |
 | `output/bp_ratio_individual.csv`, `bp_ratio_summary.csv` | whole blood-to-plasma ratio |
-| `output/nca_parameters.csv` | Cmax, Tmax, AUC0-t, AUC0-inf, %extrap, λz, t½, CL, Vz + λz diagnostics + flags, per subject and matrix |
+| `output/nca_parameters.csv` | Cmax, Tmax, AUC0-t, AUC0-24, AUC0-inf, %extrap, λz, t½ biological + effective, CL, Vz + λz diagnostics + flags, per subject and matrix |
+| `output/bp_auc_ratio.csv`, `bp_auc_ratio_summary.csv` | whole blood-to-plasma AUC ratio per subject (AUC0-t, AUC0-24, AUC0-inf) + descriptive statistics |
 | `output/nca_parameters_long.csv` | all PKNCA results, original and standardised units |
 | `output/nca_summary.csv` | n, mean, SD, CV%, geo. mean, geo. CV%, median, min, max |
 | `output/lambda_z_diagnostics.csv`, `lambda_z_plots.pdf` | terminal-phase regression details and plots |
 | `output/urine_intervals.csv`, `urine_summary.csv` | Ae, fe per interval and cumulative, excretion rate per interval |
 | `output/urine_rmax.csv`, `urine_rmax_summary.csv` | Rmax (max. urinary excretion rate) and TRmax (midpoint of that interval) |
 | `output/renal_clearance.csv`, `renal_clearance_summary.csv` | Ae(0–T), fe(0–T), plasma AUC(0–T), CLr |
-| `output/run_info_*.txt` | time, git commit, R/package versions, input MD5, full configuration |
+| `output/run_info_*.txt` | time, onc-pknca version and release status, user, git commit, R/package versions, input MD5, full configuration |
+| `output/run_info_workbook.txt` | `R/run_workbook.R`: MD5 of the PK workbook and of the files derived from it (converted inputs, study configuration) |
+| `output/run_info_anca_<time>.txt` | the same for an aNCA GUI session started with `R/start_anca.R` (MD5 of the preloaded `data/adnca.csv`) |
 
 ## Using aNCA with this data
 
-1. `aNCA::run_app()` → **Data** tab → upload `data/adnca.csv`.
+1. `source("R/start_anca.R")` or the desktop shortcut → **Data** tab: `data/adnca.csv` is preloaded.
+   To upload a file yourself, use the .csv, not `data/adnca.xlsx`:
+   aNCA 0.1.0 lists .xlsx (and sas7bdat, xpt, parquet) as accepted, but those readers call
+   `requireNamespace(pkg, silently = TRUE)`, an argument that does not exist, so they always fail
+   with "requires `openxlsx2` package" even when it is installed. Only .csv and .rds work. Afterwards file the
+   session record `output/run_info_anca_<time>.txt` with the results ZIP and the settings
+   download (NCA setup tab): the ZIP alone does not contain the manual slope selections.
 2. **Mapping:** all columns carry aNCA's target names (STUDYID, USUBJID, PARAM, PCSPEC, ATPTREF,
    AVAL, AVALU, AFRLT, ARRLT, NFRLT, NRRLT, RRLTU, ROUTE, DOSETRT, DOSEA, DOSEU, ADOSEDUR,
    VOLUME, VOLUMEU), so they are pre-selected. Confirm.

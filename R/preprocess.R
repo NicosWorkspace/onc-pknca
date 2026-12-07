@@ -5,6 +5,7 @@
 #           "concentrations": concentrations per sample vs. time after injection + dosing CSV
 #           "gamma_counts"  : raw gamma counter data + dosing CSV with syringe readings
 # Outputs : data/adnca.csv                      ADNCA-format input for aNCA and R/run_nca.R
+#           data/adnca.xlsx                     the same table as Excel (aNCA 0.1.0 cannot read it)
 #           output/dose.csv                     net injected activity per subject
 #           output/concentrations.csv           sample-level derivation
 #           output/concentration_summary.csv    descriptive stats per matrix and nominal time
@@ -15,16 +16,13 @@
 source("R/functions.R")
 source("R/io.R")
 
-cfg <- load_config("config/config.yml")
+cfg <- load_config()
 hl_h <- cfg$nuclide$half_life_h
 lambda_p <- decay_constant(hl_h)
 to_injection <- cfg$decay_correction$to_injection
 message("Preprocessing (input: ", cfg$input$format, ") - ", decay_label(to_injection),
         "; T1/2 phys = ", signif(hl_h, 6), " h")
 
-read_input <- function(path) {
-  utils::read.csv(path, stringsAsFactors = FALSE, na.strings = c("", "NA"), strip.white = TRUE)
-}
 check_columns <- function(df, required, what) {
   missing_cols <- setdiff(required, names(df))
   if (length(missing_cols)) stop("Missing columns in ", what, ": ", paste(missing_cols, collapse = ", "))
@@ -52,8 +50,8 @@ if (cfg$input$format == "gamma_counts") {
 
   # ---- raw gamma counter data ------------------------------------------------------------------
   inputs <- c(cfg$input$samples, cfg$input$dosing)
-  samples <- read_input(cfg$input$samples)
-  dosing <- read_input(cfg$input$dosing)
+  samples <- read_input(cfg$input$samples, cfg$input$samples_sheet, INPUT_NUMERIC$samples)
+  dosing <- read_input(cfg$input$dosing, cfg$input$dosing_sheet, INPUT_NUMERIC$dosing)
   check_columns(samples, c(
     "STUDYID", "USUBJID", "MATRIX", "SAMPLE_ID", "NOMINAL_START_H", "NOMINAL_TIME_H",
     "SAMPLE_START_DATETIME", "SAMPLE_DATETIME", "URINE_VOLUME_ML", "ALIQUOT_VOLUME_ML",
@@ -106,8 +104,9 @@ if (cfg$input$format == "gamma_counts") {
 
   # ---- concentrations vs. time after injection -------------------------------------------------
   inputs <- c(cfg$input$concentrations, cfg$input$concentrations_dosing)
-  samples <- read_input(cfg$input$concentrations)
-  dosing <- read_input(cfg$input$concentrations_dosing)
+  samples <- read_input(cfg$input$concentrations, cfg$input$concentrations_sheet, INPUT_NUMERIC$concentrations)
+  dosing <- read_input(cfg$input$concentrations_dosing, cfg$input$concentrations_dosing_sheet,
+                       INPUT_NUMERIC$concentrations_dosing)
   check_columns(samples, c(
     "STUDYID", "USUBJID", "MATRIX", "SAMPLE_ID", "NOMINAL_START_H", "NOMINAL_TIME_H",
     "START_TIME_H", "TIME_H", "CONC", "URINE_VOLUME_ML"
@@ -222,6 +221,16 @@ if ("WEIGHT_KG" %in% demog) {
 dir.create("data", showWarnings = FALSE)
 utils::write.csv(adnca, "data/adnca.csv", row.names = FALSE, na = "")
 message("  wrote data/adnca.csv (", nrow(adnca), " rows)")
+# Same table as Excel. aNCA 0.1.0 cannot upload it (its .xlsx reader calls requireNamespace() with
+# a non-existent argument and always fails), so upload data/adnca.csv there. openxlsx2 is what
+# aNCA uses to read .xlsx once that is fixed. Do not re-save the file in Excel: that can change
+# numbers and text (locale decimal separator, dates, auto-formatting).
+tryCatch({
+  suppressWarnings(openxlsx2::write_xlsx(list(ADNCA = adnca), "data/adnca.xlsx", na.strings = ""))
+  message("  wrote data/adnca.xlsx")
+}, error = function(e) {
+  warning("data/adnca.xlsx not updated (open in Excel?) - data/adnca.csv is up to date", call. = FALSE)
+})
 
 # ---- report tables -----------------------------------------------------------------------------
 
@@ -249,5 +258,5 @@ bp <- bp_ratio(conc_bp)
 write_output(bp, "output/bp_ratio_individual.csv", cfg)
 write_output(summarise_by(bp[!is.na(bp$BP_RATIO), ], "NFRLT", "BP_RATIO"), "output/bp_ratio_summary.csv", cfg)
 
-write_run_info("output/run_info_preprocess.txt", cfg, c(inputs, "config/config.yml"), step = "R/preprocess.R")
+write_run_info("output/run_info_preprocess.txt", cfg, c(unique(inputs), cfg$config_file), step = "R/preprocess.R")
 message("Preprocessing done.")

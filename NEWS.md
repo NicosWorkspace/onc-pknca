@@ -1,0 +1,38 @@
+# onc-pknca release notes
+
+Each release states its change level (Major / Minor / Patch, see
+[docs/VERSIONING.md](docs/VERSIONING.md)) and whether GxP-relevant functions are affected
+(SOP 21 CFR Part 11 §6.5.6.5). These notes are the release notes the change impact assessment
+(F-CS-05) is based on.
+
+## 0.1.0
+
+Change level: Minor (first versioned release of the test setup).
+GxP-relevant functions affected: not applicable, 0.x is a test setup and not validated.
+
+* PKNCA + aNCA test setup for radiopharmaceutical PK of gamma counter data (whole blood, plasma,
+  urine after a single IV administration): preprocessing to ADNCA, scripted NCA, urine Ae/fe/CLr,
+  blood-to-plasma ratio, headless aNCA compatibility check, unit tests with a hand-calculated
+  reference subject.
+* Input format for decay-corrected concentrations (kBq/mL vs. h) besides raw gamma counts.
+* Rmax/TRmax for urine; documentation of inputs, parameters and formulas.
+* AUC0-24 (partial AUC to `nca: partial_auc_end_h`, default 24 h) for blood and plasma, with the
+  same C0 imputation as AUC0-t; not reported if the last sample is before the end time.
+* Effective t½ next to the biological t½ (or the reverse without decay correction), derived from
+  λz and the physical half-life.
+* Whole blood-to-plasma AUC ratio per subject (AUC0-t, AUC0-24, AUC0-inf): `output/bp_auc_ratio.csv`.
+* Versioning: `VERSION` file, these release notes, release tags `v<version>`.
+* `run_info_*.txt` records the onc-pknca version, the release status and who ran the analysis.
+* `R/start_anca.R` starts the aNCA GUI with `data/adnca.csv` preloaded and writes a session record
+  with its MD5.
+* Lab PK workbook `templates/pk_lab_workbook.xlsx` (up to 12 subjects; sheets Subject, Schedule,
+  blood, plasma, urine; data entry only) with reader `R/lab_workbook.R` (plain-language checks)
+  and the one-click workflow `R/run_workbook.R`: workbook -> checks -> `data/adnca.csv` -> aNCA.
+  Net injected activity from syringe and residual readings; concentrations entered at sampling
+  time and decay-corrected by the pipeline.
+* Windows desktop shortcuts "onc-pknca PK workbook" and "onc-pknca aNCA" (`launcher/`).
+* `ONC_PKNCA_CONFIG` selects the configuration file (study configuration generated from the
+  workbook; `config/config.yml` stays unchanged); run records list the configuration file used.
+* `R/preprocess.R` no longer stops when `data/adnca.xlsx` is open in Excel.
+
+Components: R 4.6.1, PKNCA 0.12.1, aNCA 0.1.0, renv 1.3.1.
