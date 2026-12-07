@@ -7,7 +7,8 @@ Each release states its change level (Major / Minor / Patch, see
 
 ## 0.1.3
 
-Change level: Patch (template texts; workbook layout version and calculation outputs unchanged).
+Change level: Patch (template texts, a crash fix for empty summaries; workbook layout version and
+calculation outputs unchanged).
 GxP-relevant functions affected: none.
 
 * PK workbook, date and time cells: Excel recognises `06.02.2024 11:30` as a date only if Windows
@@ -18,6 +19,10 @@ GxP-relevant functions affected: none.
   display stays `06.02.2024 11:30`. The workbook check in R names the same format.
 * Workbooks created with an earlier version keep their old hints; typing year-month-day works in
   them too. A new workbook from the template has the new hints.
+* Preprocessing stopped with "second argument must be a list" if no subject had both blood and
+  plasma (e.g. a first test with one blood sample): the empty blood-to-plasma summary could not be
+  written. Empty summaries are now written as tables with headers only (`summarise_by()`,
+  `write_output()`). Results with data are unchanged.
 
 Components: unchanged.
 

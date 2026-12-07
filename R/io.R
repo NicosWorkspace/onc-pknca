@@ -2,7 +2,7 @@
 
 #' Write a CSV to output/ (or elsewhere) with the decay-correction mode as first column.
 write_output <- function(df, path, cfg) {
-  df <- cbind(DECAY_CORRECTION = decay_label(cfg$decay_correction$to_injection), df)
+  df <- cbind(DECAY_CORRECTION = rep(decay_label(cfg$decay_correction$to_injection), nrow(df)), df)
   dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
   utils::write.csv(df, path, row.names = FALSE, na = "")
   message("  wrote ", path, " (", nrow(df), " rows)")

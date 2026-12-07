@@ -240,6 +240,8 @@ describe <- function(x) {
 
 #' Apply describe() to `value_col` within each combination of `by` columns.
 summarise_by <- function(df, by, value_col) {
+  # No rows (e.g. no subject with both blood and plasma): an empty table with the usual columns.
+  if (!nrow(df)) return(cbind(df[0, by, drop = FALSE], describe(numeric())[0, ]))
   groups <- split(df, df[by], drop = TRUE)
   rows <- lapply(groups, function(g) cbind(g[1, by, drop = FALSE], describe(g[[value_col]])))
   out <- do.call(rbind, rows)
