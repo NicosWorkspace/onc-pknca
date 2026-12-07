@@ -9,11 +9,20 @@ SYSTEMIC_PARAMS <- c(
 # Parameters calculated with the imputed concentration at dose time (C0); all others use the
 # observed data only, so Cmax/Tmax are never the imputed C0.
 AUC_PARAMS <- c("auclast", "aucinf.obs", "aucpext.obs", "cl.obs", "vz.obs")
+# Partial AUC from dose to `nca: partial_auc_end_h` (default 24 h), reported as "auc.partial":
+# see partial_auc_rows().
+REPORT_PARAMS <- append(SYSTEMIC_PARAMS, "auc.partial", after = match("auclast", SYSTEMIC_PARAMS))
+# The half-life PKNCA reports is biological when the data are decay-corrected to injection, effective
+# otherwise; the other one is derived from lambda_z and the physical decay constant: see
+# derived_half_life_rows().
+REPORT_PARAMS <- append(REPORT_PARAMS, c("half.life.eff", "half.life.bio"), after = match("half.life", REPORT_PARAMS))
+partial_auc_label <- function(cfg) sprintf("AUC0-%g", cfg$nca$partial_auc_end_h)
 
 PARAM_LABELS <- c(
-  cmax = "Cmax", tmax = "Tmax", tlast = "Tlast", clast.obs = "Clast", auclast = "AUC0-t",
+  cmax = "Cmax", tmax = "Tmax", tlast = "Tlast", clast.obs = "Clast", auclast = "AUC0-t", auc.partial = "AUC0-24",
   aucinf.obs = "AUC0-inf", aucpext.obs = "AUC %extrap", lambda.z = "lambda_z (kel)",
-  half.life = "t1/2", r.squared = "R2 (lambda_z)", adj.r.squared = "adj. R2 (lambda_z)",
+  half.life = "t1/2", half.life.eff = "t1/2 effective (derived)", half.life.bio = "t1/2 biological (derived)",
+  r.squared = "R2 (lambda_z)", adj.r.squared = "adj. R2 (lambda_z)",
   lambda.z.n.points = "n points (lambda_z)", lambda.z.time.first = "lambda_z start time",
   span.ratio = "span ratio", cl.obs = "CL", vz.obs = "Vz", ae = "Ae (cumulative)",
   fe = "fe (cumulative)", aucint.last = "AUC0-T (plasma, T = end of urine collection)"
@@ -98,7 +107,77 @@ run_systemic_nca <- function(conc, dose, cfg) {
             " - AUC0-inf/CL/Vz use the imputed set; check output/lambda_z_diagnostics.csv")
   }
   # PKNCA also reports dependencies (e.g. tmax, half.life) in the "auc" set: keep only AUC_PARAMS there.
-  res[ifelse(res$NCA_SET == "auc", res$PPTESTCD %in% AUC_PARAMS, !res$PPTESTCD %in% AUC_PARAMS), ]
+  res <- res[ifelse(res$NCA_SET == "auc", res$PPTESTCD %in% AUC_PARAMS, !res$PPTESTCD %in% AUC_PARAMS), ]
+  if (!"exclude" %in% names(res)) res$exclude <- NA_character_
+  rbind(res, partial_auc_rows(res, conc, dose, cfg), derived_half_life_rows(res, cfg))
+}
+
+#' The half-life not delivered by PKNCA, from lambda_z and the physical decay constant
+#' lambda_p = ln 2 / T1/2,phys (exact for decay-corrected vs. uncorrected data of the same samples):
+#'   decay-corrected to injection (PKNCA: biological) -> t1/2 effective = ln 2 / (lambda_z + lambda_p)
+#'   not decay-corrected (PKNCA: effective)          -> t1/2 biological = ln 2 / (lambda_z - lambda_p),
+#'                                                      NA if lambda_z <= lambda_p (no biological clearance)
+derived_half_life_rows <- function(res, cfg) {
+  base <- res[res$NCA_SET == "observed" & res$PPTESTCD == "half.life", ]
+  if (!nrow(base)) return(base)
+  lz <- res[res$NCA_SET == "observed" & res$PPTESTCD == "lambda.z", ]
+  lz <- lz$PPSTRES[match(paste(base$PCSPEC, base$USUBJID), paste(lz$PCSPEC, lz$USUBJID))]
+  # lambda_z in 1/(units$time); physical half-life converted to units$time
+  hl_phys <- cfg$nuclide$half_life_h * unit_factor("h", cfg$units$time)
+  lp <- log(2) / hl_phys
+  if (isTRUE(cfg$decay_correction$to_injection)) {
+    base$PPTESTCD <- "half.life.eff"
+    value <- log(2) / (lz + lp)
+  } else {
+    base$PPTESTCD <- "half.life.bio"
+    value <- ifelse(lz > lp, log(2) / (lz - lp), NA_real_)
+    base$exclude <- ifelse(!is.na(lz) & lz <= lp, "lambda_z <= physical decay constant", NA_character_)
+  }
+  f <- base$PPSTRES / base$PPORRES
+  f[!is.finite(f)] <- 1
+  base$PPSTRES <- value
+  base$PPORRES <- value / f
+  base$NCA_SET <- "derived"
+  base
+}
+
+#' Whole blood-to-plasma AUC ratio per subject (AUC0-t, partial AUC, AUC0-inf), from the wide
+#' NCA table (pivot_results); NA where one of the two AUCs is missing.
+bp_auc_ratio <- function(wide, cfg) {
+  b <- wide[wide$PCSPEC == "BLOOD", ]
+  p <- wide[wide$PCSPEC == "PLASMA", ]
+  m <- merge(b, p, by = "USUBJID", suffixes = c(".b", ".p"))
+  out <- data.frame(USUBJID = m$USUBJID)
+  for (k in intersect(c("auclast", "auc.partial", "aucinf.obs"), names(wide))) {
+    label <- if (k == "auc.partial") partial_auc_label(cfg) else PARAM_LABELS[[k]]
+    out[[paste0("BP_RATIO_", gsub("[^A-Za-z0-9]", "", label))]] <- m[[paste0(k, ".b")]] / m[[paste0(k, ".p")]]
+  }
+  out[order(out$USUBJID), , drop = FALSE]
+}
+
+#' Partial AUC0-T (T = `nca: partial_auc_end_h`) per subject/matrix, as rows shaped like PKNCA's
+#' auclast. Same C0 imputation and AUC method as AUC0-t; the concentration at T is interpolated
+#' with the AUC method (plasma_auc_0_t). PKNCA's own aucint.last is not used: in PKNCA 0.12.1 it
+#' ignores the C0 imputation. NA (reason in `exclude`) if the last sample is before T.
+partial_auc_rows <- function(res, conc, dose, cfg) {
+  end <- cfg$nca$partial_auc_end_h
+  base <- res[res$NCA_SET == "auc" & res$PPTESTCD == "auclast", ]
+  if (!nrow(base)) return(base)
+  if (!"exclude" %in% names(base)) base$exclude <- NA_character_
+  for (i in seq_len(nrow(base))) {
+    x <- conc[conc$PCSPEC == base$PCSPEC[i] & conc$USUBJID == base$USUBJID[i] & !is.na(conc$AVAL), ]
+    dur <- dose$ADOSEDUR[dose$USUBJID == base$USUBJID[i]]
+    value <- if (nrow(x) && max(x$AFRLT) >= end) plasma_auc_0_t(x$AFRLT, x$AVAL, end, cfg, dur) else NA_real_
+    f <- base$PPSTRES[i] / base$PPORRES[i]      # original -> standardised unit, as for AUC0-t
+    if (!is.finite(f)) f <- 1
+    base$PPORRES[i] <- value
+    base$PPSTRES[i] <- value * f
+    base$exclude[i] <- if (is.na(value)) sprintf("last sample before %g h", end) else NA_character_
+  }
+  base$end <- end
+  base$NCA_SET <- "partial"
+  base$PPTESTCD <- "auc.partial"
+  base
 }
 
 #' Quality flags for the terminal phase per subject/matrix (values are kept, only flagged).
@@ -109,6 +188,8 @@ nca_flags <- function(wide, cfg) {
   f <- add(f, wide$aucpext.obs > cfg$nca$max_aucinf_pext, sprintf("AUC %%extrap > %g%%", cfg$nca$max_aucinf_pext))
   f <- add(f, wide$adj.r.squared < cfg$nca$min_hl_r_squared, sprintf("adj. R2 < %g", cfg$nca$min_hl_r_squared))
   f <- add(f, wide$span.ratio < cfg$nca$min_span_ratio, sprintf("span ratio < %g", cfg$nca$min_span_ratio))
+  f <- add(f, wide$tlast < cfg$nca$partial_auc_end_h,
+           sprintf("%s not reported: last sample before %g h", partial_auc_label(cfg), cfg$nca$partial_auc_end_h))
   f
 }
 
@@ -197,8 +278,9 @@ urine_rmax <- function(urine_res) {
 #' interpolation, which gave a different AUC for an IV bolus - see tests.)
 plasma_auc_0_t <- function(time, conc, end, cfg, duration_h) {
   ok <- !is.na(conc) & time >= 0
-  time <- time[ok]
-  conc <- conc[ok]
+  ord <- order(time[ok])                 # callers may pass unsorted data (e.g. aNCA's mapped table)
+  time <- time[ok][ord]
+  conc <- conc[ok][ord]
   if (end > max(time)) stop("End of urine collection (", end, " h) is after the last plasma sample")
   imp <- choose_impute(cfg, duration_h)
   if (!is.na(imp) && !any(time == 0)) {

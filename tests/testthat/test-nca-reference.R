@@ -104,3 +104,68 @@ test_that("renal clearance = Ae(0-T) / plasma AUC(0-T)", {
   auc_0_20 <- hand$auclast - (10 * exp(-1.9) - 10 * exp(-2.3)) / 0.1
   expect_equal(plasma_auc_0_t(ref_times, ref_conc, 20, test_cfg(), 0), auc_0_20, tolerance = 1e-10)
 })
+
+test_that("partial AUC0-T: at a sample, between samples (interpolated), beyond Tlast (not reported)", {
+  # T = 24 h = Tlast: identical to AUC0-t
+  p <- run_reference(test_cfg(nca = list(partial_auc_end_h = 24)))
+  expect_equal(p[["auc.partial"]], hand$auclast, tolerance = 1e-10)
+  # T = 20 h: C(20) interpolated log-linearly (exact on the exponential), C0 imputation included
+  auc_0_20 <- hand$auclast - (10 * exp(-1.9) - 10 * exp(-2.3)) / 0.1
+  p <- run_reference(test_cfg(nca = list(partial_auc_end_h = 20)))
+  expect_equal(p[["auc.partial"]], auc_0_20, tolerance = 1e-10)
+  # T = 30 h > Tlast: no extrapolation, NA + flag
+  cfg <- test_cfg(nca = list(partial_auc_end_h = 30))
+  p <- run_reference(cfg)
+  expect_true(is.na(p[["auc.partial"]]))
+  conc <- data.frame(USUBJID = "REF", PCSPEC = "PLASMA", AFRLT = ref_times, NFRLT = ref_times, AVAL = ref_conc)
+  res <- run_systemic_nca(conc, data.frame(USUBJID = "REF", DOSEA = ref_dose, ADOSEDUR = 0), cfg)
+  wide <- pivot_results(res, c("PCSPEC", "USUBJID"))
+  expect_match(nca_flags(wide, cfg), "AUC0-30 not reported: last sample before 30 h")
+  # the other parameters do not change with the partial AUC setting
+  expect_equal(p[["aucinf.obs"]], hand$aucinf, tolerance = 1e-10)
+})
+
+test_that("derived half-life: effective from biological and vice versa", {
+  cfg <- test_cfg()
+  lp <- log(2) / cfg$nuclide$half_life_h                      # Lu-177: ln 2 / 159.528 h
+  # decay-corrected data (default): PKNCA t1/2 = biological, derived = effective
+  p <- run_reference(cfg)
+  expect_equal(p[["half.life"]], log(2) / 0.1, tolerance = 1e-10)
+  expect_equal(p[["half.life.eff"]], log(2) / (0.1 + lp), tolerance = 1e-10)
+  expect_false("half.life.bio" %in% names(p))
+  # 1 / t_eff = 1 / t_bio + 1 / t_phys
+  expect_equal(1 / p[["half.life.eff"]], 1 / p[["half.life"]] + 1 / cfg$nuclide$half_life_h, tolerance = 1e-10)
+  # uncorrected data: PKNCA t1/2 = effective, derived = biological
+  cfg_eff <- test_cfg(decay_correction = list(to_injection = FALSE))
+  p <- run_reference(cfg_eff)
+  expect_equal(p[["half.life.bio"]], log(2) / (0.1 - lp), tolerance = 1e-10)
+  expect_false("half.life.eff" %in% names(p))
+  # lambda_z below the physical decay constant: no biological half-life
+  slow <- data.frame(USUBJID = "S", PCSPEC = "PLASMA", AFRLT = c(1, 24, 48, 96), NFRLT = c(1, 24, 48, 96),
+                     AVAL = 10 * exp(-0.5 * lp * c(1, 24, 48, 96)))
+  res <- run_systemic_nca(slow, data.frame(USUBJID = "S", DOSEA = 100, ADOSEDUR = 0), cfg_eff)
+  expect_true(is.na(res$PPSTRES[res$PPTESTCD == "half.life.bio"]))
+})
+
+test_that("blood-to-plasma AUC ratio", {
+  cfg <- test_cfg()
+  conc <- rbind(
+    data.frame(USUBJID = "REF", PCSPEC = "PLASMA", AFRLT = ref_times, NFRLT = ref_times, AVAL = ref_conc),
+    data.frame(USUBJID = "REF", PCSPEC = "BLOOD", AFRLT = ref_times, NFRLT = ref_times, AVAL = 0.6 * ref_conc)
+  )
+  res <- run_systemic_nca(conc, data.frame(USUBJID = "REF", DOSEA = ref_dose, ADOSEDUR = 0), cfg)
+  r <- bp_auc_ratio(pivot_results(res, c("PCSPEC", "USUBJID")), cfg)
+  # every AUC is linear in the concentration scale (C0 imputation and lambda_z included)
+  expect_equal(names(r), c("USUBJID", "BP_RATIO_AUC0t", "BP_RATIO_AUC024", "BP_RATIO_AUC0inf"))
+  expect_equal(unlist(r[1, -1], use.names = FALSE), rep(0.6, 3), tolerance = 1e-10)
+  # subject with plasma only: no row
+  expect_equal(nrow(bp_auc_ratio(pivot_results(res[res$PCSPEC == "PLASMA", ], c("PCSPEC", "USUBJID")), cfg)), 0)
+})
+
+test_that("partial AUC does not depend on the row order of the input", {
+  conc <- data.frame(USUBJID = "REF", PCSPEC = "PLASMA", AFRLT = ref_times, NFRLT = ref_times, AVAL = ref_conc)
+  dose <- data.frame(USUBJID = "REF", DOSEA = ref_dose, ADOSEDUR = 0)
+  sorted <- run_systemic_nca(conc, dose, test_cfg(nca = list(partial_auc_end_h = 20)))
+  shuffled <- run_systemic_nca(conc[c(4, 1, 7, 2, 6, 3, 5), ], dose, test_cfg(nca = list(partial_auc_end_h = 20)))
+  expect_equal(shuffled$PPSTRES[shuffled$PPTESTCD == "auc.partial"], sorted$PPSTRES[sorted$PPTESTCD == "auc.partial"])
+})
