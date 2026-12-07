@@ -40,3 +40,13 @@ test_that("descriptive statistics", {
   expect_equal(d$MEDIAN, 2)
   expect_equal(d$GEOCV_PCT, 100 * sqrt(exp(stats::sd(log(c(1, 2, 4)))^2) - 1))
 })
+
+test_that("summaries and outputs work without rows (e.g. blood only, no B:P pair)", {
+  s <- summarise_by(data.frame(NFRLT = numeric(), BP_RATIO = numeric()), "NFRLT", "BP_RATIO")
+  expect_equal(nrow(s), 0)
+  expect_equal(names(s), c("NFRLT", names(describe(1))))
+  f <- tempfile(fileext = ".csv")
+  write_output(s, f, list(decay_correction = list(to_injection = TRUE)))
+  expect_equal(nrow(utils::read.csv(f)), 0)
+  expect_true("DECAY_CORRECTION" %in% names(utils::read.csv(f)))
+})

@@ -27,7 +27,8 @@ Set up once per PC by the system owner (Quick start below, then double-click
 
 1. Double-click **onc-pknca PK workbook** on the desktop. Excel opens the PK workbook (up to 12
    subjects). Fill in the sheets **Subject**, **Schedule**, **blood**, **plasma** and **urine**
-   (orange cells), **save**, close Excel.
+   (orange cells), **save**, close Excel. Type dates as year-month-day, e.g. `2024-02-06 11:30`
+   (works with every Windows regional setting; shown as `06.02.2024 11:30`).
 2. Double-click **onc-pknca aNCA**. The workbook is checked, the data prepared, and aNCA opens in
    the browser with the data loaded. If something in the workbook is wrong, a message names the
    sheet, subject and row; correct it, save, and double-click again.

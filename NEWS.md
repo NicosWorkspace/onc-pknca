@@ -5,6 +5,27 @@ Each release states its change level (Major / Minor / Patch, see
 (SOP 21 CFR Part 11 §6.5.6.5). These notes are the release notes the change impact assessment
 (F-CS-05) is based on.
 
+## 0.1.3
+
+Change level: Patch (template texts, a crash fix for empty summaries; workbook layout version and
+calculation outputs unchanged).
+GxP-relevant functions affected: none.
+
+* PK workbook, date and time cells: Excel recognises `06.02.2024 11:30` as a date only if Windows
+  uses German regional settings; elsewhere (e.g. English) it stays text and the cell's check
+  rejected it with a hint showing exactly that format. The hint (shown when a date cell is
+  selected), the error message and the note on top of each sheet now say to type dates as
+  year-month-day, e.g. `2024-02-06 11:30`, which Excel recognises in every regional format. The
+  display stays `06.02.2024 11:30`. The workbook check in R names the same format.
+* Workbooks created with an earlier version keep their old hints; typing year-month-day works in
+  them too. A new workbook from the template has the new hints.
+* Preprocessing stopped with "second argument must be a list" if no subject had both blood and
+  plasma (e.g. a first test with one blood sample): the empty blood-to-plasma summary could not be
+  written. Empty summaries are now written as tables with headers only (`summarise_by()`,
+  `write_output()`). Results with data are unchanged.
+
+Components: unchanged.
+
 ## 0.1.2
 
 Change level: Patch (launcher, installation and messages; calculation outputs identical to 0.1.1).

@@ -184,7 +184,7 @@ read_lab_workbook <- function(path, cfg) {
       dt <- as_excel_datetime(dt)
       for (i in which(used)) {
         where <- sprintf("Sheet '%s', subject %s, time point t%d (row %d)", sheet, s$id, i, rows[i])
-        if (is.na(dt[i])) wb_problem(where, ": sampling date&time is empty or not a date-time (e.g. 06.02.2024 11:30).")
+        if (is.na(dt[i])) wb_problem(where, ": sampling date&time is empty or not a date-time (type e.g. 2024-02-06 11:30).")
         if (is.na(conc_raw[i])) wb_problem(where, ": activity concentration is empty (enter the value or BLQ).")
         if (is.na(tp$nominal[i])) wb_problem(where, ": no nominal time for t", i, " on sheet 'Schedule'.")
         if (is.na(as_number(conc_raw[i])) && !toupper(conc_raw[i]) %in% BLQ_TEXTS) {
