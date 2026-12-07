@@ -13,8 +13,13 @@ GxP-relevant functions affected: none.
 * `launcher/install-shortcuts.cmd`: double-click installer for the desktop shortcuts. Windows
   opens `.ps1` files in an editor on double-click, so `install_shortcut.ps1` could not be started
   that way.
+* The aNCA launcher finds R 4.6.x (`launcher/find-r.cmd`): R 4.6.1 first, else the newest other
+  4.6.x, in the all-users and per-user install folders, else the R registered by the installer,
+  else `Rscript` on PATH. Before, only R 4.6.1 in `C:\Program Files\R` or `Rscript` on PATH was
+  found, so e.g. R 4.6.2 was reported as "R was not found". The R version used is shown in the
+  launcher window and, as before, recorded in every `run_info_*.txt`.
 
-Components: unchanged (R 4.6.1, PKNCA 0.12.1, aNCA 0.1.0, renv 1.3.1).
+Components: unchanged (locked: R 4.6.1, PKNCA 0.12.1, aNCA 0.1.0, renv 1.3.1).
 
 ## 0.1.0
 
