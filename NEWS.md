@@ -5,6 +5,17 @@ Each release states its change level (Major / Minor / Patch, see
 (SOP 21 CFR Part 11 §6.5.6.5). These notes are the release notes the change impact assessment
 (F-CS-05) is based on.
 
+## 0.1.1
+
+Change level: Patch (launcher and documentation only; calculation outputs identical to 0.1.0).
+GxP-relevant functions affected: none.
+
+* `launcher/install-shortcuts.cmd`: double-click installer for the desktop shortcuts. Windows
+  opens `.ps1` files in an editor on double-click, so `install_shortcut.ps1` could not be started
+  that way.
+
+Components: unchanged (R 4.6.1, PKNCA 0.12.1, aNCA 0.1.0, renv 1.3.1).
+
 ## 0.1.0
 
 Change level: Minor (first versioned release of the test setup).

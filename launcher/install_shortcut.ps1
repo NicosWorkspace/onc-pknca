@@ -1,7 +1,8 @@
 # Creates the desktop shortcuts
 #   "onc-pknca PK workbook"  opens data-raw\study\PK_workbook.xlsx in Excel (created from the template once)
 #   "onc-pknca aNCA"         checks the workbook, prepares the data and starts aNCA (R/run_workbook.R)
-# Run once per user and checkout:
+# Run once per user and checkout: double-click launcher\install-shortcuts.cmd (double-clicking this
+# .ps1 file only opens it in an editor), or in a terminal:
 #   powershell -ExecutionPolicy Bypass -File launcher\install_shortcut.ps1
 # The shortcuts point to this checkout; run the script again after moving the folder.
 $ErrorActionPreference = "Stop"

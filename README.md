@@ -22,8 +22,8 @@ process in [docs/VERSIONING.md](docs/VERSIONING.md). 0.x is the test setup.
 
 ## For lab users: PK workbook → aNCA
 
-Set up once per PC by the system owner (Quick start below, then
-`launcher\install_shortcut.ps1`). Then, for every analysis:
+Set up once per PC by the system owner (Quick start below, then double-click
+`launcher\install-shortcuts.cmd`). Then, for every analysis:
 
 1. Double-click **onc-pknca PK workbook** on the desktop. Excel opens the PK workbook (up to 12
    subjects). Fill in the sheets **Subject**, **Schedule**, **blood**, **plasma** and **urine**
