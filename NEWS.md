@@ -5,6 +5,27 @@ Each release states its change level (Major / Minor / Patch, see
 (SOP 21 CFR Part 11 §6.5.6.5). These notes are the release notes the change impact assessment
 (F-CS-05) is based on.
 
+## 0.1.2
+
+Change level: Patch (launcher, installation and messages; calculation outputs identical to 0.1.1).
+GxP-relevant functions affected: none.
+
+* Windows user folders with special characters (e.g. an umlaut in `C:\Users\<name>`): R 4.6 could
+  not load renv there ("file name conversion problem"), so no package was available. In that case
+  the aNCA launcher (`launcher/r-env.cmd`) now moves R's home, temp, user library and user cache
+  folders to `.r-user\` in the onc-pknca folder (git-ignored). If the onc-pknca folder itself has
+  special characters, the launcher says so instead of failing later.
+* First start on a new PC: the aNCA launcher checks the installed packages against `renv.lock`
+  (`R/setup.R`) and installs missing ones automatically. They come from the Posit Package Manager
+  snapshot of CRAN on the date of `renv.lock` (2026-10-27), which has ready-made Windows packages
+  of exactly the locked versions. Before, `renv::restore()` from CRAN tried to compile about 60
+  packages from source, which fails without Rtools.
+* A missing R package no longer ends with "Correct the PK workbook": the message says that the PC
+  is not set up completely and that the workbook is not the problem.
+
+Components: unchanged (locked: R 4.6.1, PKNCA 0.12.1, aNCA 0.1.0, renv 1.3.1); only the download
+location used to install them changed.
+
 ## 0.1.1
 
 Change level: Patch (launcher and documentation only; calculation outputs identical to 0.1.0).

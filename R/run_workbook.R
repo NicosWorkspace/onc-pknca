@@ -54,8 +54,16 @@ ok <- tryCatch({
   prepare_workbook()
   TRUE
 }, error = function(e) {
+  # A missing R package is a setup problem of the PC, not a problem of the workbook.
+  setup <- inherits(e, "packageNotFoundError") || grepl("there is no package called", conditionMessage(e))
+  todo <- if (setup) {
+    c("onc-pknca is not set up completely on this PC (R packages missing). This is not a problem of",
+      "the PK workbook. Ask the system owner (README.md, Quick start).")
+  } else {
+    "Correct the PK workbook in Excel, save it, and start again."
+  }
   msg <- c("", strrep("=", 78), "The data could not be prepared:", "", strwrap(conditionMessage(e), 76, prefix = "  "),
-           "", "Correct the PK workbook in Excel, save it, and start again.", strrep("=", 78), "")
+           "", todo, strrep("=", 78), "")
   if (interactive()) stop(paste(msg, collapse = "\n"), call. = FALSE)
   cat(msg, sep = "\n")
   FALSE
