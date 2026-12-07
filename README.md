@@ -41,7 +41,8 @@ Details: [templates/README.md](templates/README.md#lab-pk-workbook-pk_lab_workbo
 
 ## Quick start (Windows)
 
-1. **Install R ≥ 4.4** from <https://cloud.r-project.org/bin/windows/base/> (this repo was built with 4.6.1), or with winget:
+1. **Install R 4.6** (4.6.1 recommended, the version in `renv.lock`; other 4.6.x work, the desktop launcher
+   needs 4.6.x) from <https://cloud.r-project.org/bin/windows/base/>, or with winget:
    ```bash
    winget install --id RProject.R --version 4.6.1
    ```
