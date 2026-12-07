@@ -28,8 +28,6 @@ data-raw/study/
 .idea/
 .vscode/
 main.py
-# ...except the generated input template and the synthetic example workbook
-!templates/pk_input_template.xlsx
-!data-raw/dummy_pk_input.xlsx
+# ...except the generated lab PK workbook template and its synthetic example
 !templates/pk_lab_workbook.xlsx
 !data-raw/dummy_pk_lab_workbook.xlsx

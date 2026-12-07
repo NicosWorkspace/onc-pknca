@@ -36,39 +36,11 @@ per study (one header row), either as CSV files (UTF-8, comma-separated) or as E
 
 ## Excel input (.xlsx)
 
-For site data transferred manually from paper forms, use **`pk_input_template.xlsx`** (format
-`concentrations`): sheet `CONCENTRATIONS` (one row per sample) and sheet `DOSING` (one row per
-subject), columns as described below. Replace the example rows. Point the config at the workbook:
-
-```yaml
-input:
-  format: "concentrations"
-  concentrations: "data-raw/study/pk_input.xlsx"
-  concentrations_sheet: "CONCENTRATIONS"
-  concentrations_dosing: "data-raw/study/pk_input.xlsx"
-  concentrations_dosing_sheet: "DOSING"
-```
-
-The pipeline reads the workbook directly; no CSV export or macro is needed. The template helps
-with entry:
-* each sheet is an Excel table with filter buttons; new rows typed directly below it join the table;
-* header colours: **orange** = required, **yellow** = required for urine rows only, **grey** =
-  optional; an empty required cell turns **red** once the row has a USUBJID (or MATRIX = URINE);
-* the `INFO` sheet lists every column with unit and description (it is not read by the pipeline);
-* ID columns are text (`001` stays `001`), MATRIX is a drop-down, time/volume/dose columns accept
-  numbers only, CONC takes a number or a BLQ text.
-
-On reading, the pipeline additionally:
-* stops with the sheet row if a number column contains text, e.g. `1,5` or `n.a.`;
-* accepts in CONC a number or a BLQ text (see below), anything else stops;
-* ignores completely empty rows;
-* (format `gamma_counts`) takes date-time cells as entered, without time-zone conversion; a date
-  without time stops.
-
-Keep the filled workbook (`.xlsx`, not `.xls`/`.xlsm`) in `data-raw/study/` (git-ignored); its MD5
-is recorded in `output/run_info_preprocess.txt`. An example with the synthetic study is
-`data-raw/dummy_pk_input.xlsx`. Regenerate the template with `source("templates/make_xlsx_template.R")`
-after changing the CSV templates.
+Each table can also be an `.xlsx` sheet with the same columns (one header row): set the optional
+`*_sheet` key in the config (default: the first sheet), e.g. `concentrations_sheet: "CONCENTRATIONS"`.
+On reading, the pipeline stops with the sheet row if a number column contains text (e.g. `1,5` or
+`n.a.`), ignores completely empty rows and takes date-time cells as entered, without time-zone
+conversion (a date without time stops). For manual data entry use the lab PK workbook above.
 
 | Format | Files | Use when |
 |---|---|---|

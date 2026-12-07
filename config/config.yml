@@ -30,7 +30,7 @@ decay_correction:
 #   concentrations_sheet: "CONCENTRATIONS"
 #   concentrations_dosing: "data-raw/study/pk_input.xlsx"
 #   concentrations_dosing_sheet: "DOSING"
-# Template: templates/pk_input_template.xlsx; example: data-raw/dummy_pk_input.xlsx.
+# For manual data entry use the lab PK workbook (templates/pk_lab_workbook.xlsx, R/run_workbook.R).
 input:
   format: "concentrations"
   # format "concentrations"

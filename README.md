@@ -59,8 +59,7 @@ Details: [templates/README.md](templates/README.md#lab-pk-workbook-pk_lab_workbo
 5. **Preprocess** the input data → `data/adnca.csv` + concentration and B:P tables in `output/`.
    Input is either decay-corrected concentrations (e.g. kBq/mL) vs. time after injection in h
    (`input: format: "concentrations"`, default) or raw gamma counter data (`"gamma_counts"`),
-   as .csv or .xlsx (Excel template `templates/pk_input_template.xlsx` for manually transferred
-   site data), see [templates/README.md](templates/README.md):
+   as .csv or .xlsx tables (for manual entry: the lab PK workbook, see above), see [templates/README.md](templates/README.md):
    ```r
    source("R/preprocess.R")
    ```
@@ -88,13 +87,11 @@ If R says it cannot write to the library during step 4, create the user library 
 ```
 config/config.yml           nuclide half-life, decay correction on/off, BLQ rule, LLOQ, units, NCA settings
 templates/                  CSV templates for both input formats (concentrations, gamma counts) + dosing,
-                            pk_input_template.xlsx (Excel, format concentrations; make_xlsx_template.R),
                             pk_lab_workbook.xlsx (lab PK workbook, 12 subjects; make_pk_lab_workbook.R)
 data-raw/dummy_pk_lab_workbook.xlsx  the synthetic study entered in the lab PK workbook
 data-raw/make_dummy_data.R  generator of the synthetic study as raw gamma counts (seeded, reproducible)
 data-raw/make_dummy_concentrations.R  converts it to decay-corrected kBq/mL vs. h
 data-raw/dummy_*.csv        synthetic Lu-177 study: 8 subjects, blood + plasma + urine, both formats
-data-raw/dummy_pk_input.xlsx  the same study (format concentrations) as Excel workbook (make_dummy_xlsx.R)
 data-raw/study/             place for real study data - git-ignored, never commit it
 R/functions.R               decay correction, counts -> MBq/mL, dose, BLQ, B:P ratio, statistics
 R/nca.R                     PKNCA wrappers: blood/plasma NCA, urine Ae/fe, CLr
