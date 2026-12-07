@@ -47,16 +47,26 @@ Details: [templates/README.md](templates/README.md#lab-pk-workbook-pk_lab_workbo
    winget install --id RProject.R --version 4.6.1
    ```
    RStudio (optional): <https://posit.co/download/rstudio-desktop/>. Rtools is **not** needed, all packages install as binaries.
-2. **Clone** the repository:
+2. **Clone** the repository into a folder **without special characters** (no umlauts, e.g. `C:\Oncosia`):
    ```bash
    git clone https://github.com/Sp0ngy/onc-pknca.git
    ```
 3. **Open** `onc-pknca.Rproj` in RStudio (or start R with the repository folder as working directory).
    renv activates itself through `.Rprofile`.
-4. **Restore the locked packages** (once, takes a few minutes):
-   ```r
-   renv::restore()
+4. **Restore the locked packages** (once, takes 5–20 minutes, needs internet). The desktop
+   launcher does this by itself at its first start (`R/setup.R`), so for lab PCs step 4 can be
+   skipped. By hand, from a terminal in the project folder:
+   ```bash
+   Rscript R/setup.R
    ```
+   This runs `renv::restore()` from the Posit Package Manager snapshot of CRAN on the date of
+   `renv.lock`, which has Windows binaries of exactly the locked versions. A plain
+   `renv::restore()` takes the packages from CRAN, which only has the newest versions as binaries
+   and compiles the older ones (needs Rtools).
+   If the Windows user name has special characters (e.g. an umlaut), R cannot load renv from the
+   normal user folders; the desktop launcher handles this itself (`launcher/r-env.cmd`). By hand,
+   set the variables from `launcher/r-env.cmd` (`HOME`, `R_USER`, `TMPDIR`, …) to a folder
+   without special characters first.
 5. **Preprocess** the input data → `data/adnca.csv` + concentration and B:P tables in `output/`.
    Input is either decay-corrected concentrations (e.g. kBq/mL) vs. time after injection in h
    (`input: format: "concentrations"`, default) or raw gamma counter data (`"gamma_counts"`),

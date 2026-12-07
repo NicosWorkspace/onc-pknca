@@ -31,3 +31,6 @@ main.py
 # ...except the generated lab PK workbook template and its synthetic example
 !templates/pk_lab_workbook.xlsx
 !data-raw/dummy_pk_lab_workbook.xlsx
+
+# R user folders used by the launcher when the Windows user folder has special characters
+.r-user/
