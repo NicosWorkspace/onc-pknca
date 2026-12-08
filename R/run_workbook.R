@@ -5,7 +5,7 @@
 # Inputs  : data-raw/study/PK_workbook.xlsx (made from templates/pk_lab_workbook.xlsx; another path
 #           via the environment variable ONC_PKNCA_WORKBOOK), config/config.yml
 # Outputs : data-raw/study/concentrations.csv, dosing_concentrations.csv   converted workbook
-#           data-raw/study/config_study.yml   config/config.yml + study ID/drug from the workbook and
+#           data-raw/study/config_study.yml   config/config.yml + study ID, drug and radionuclide from the workbook and
 #                                             the converted files as input (config/config.yml stays unchanged)
 #           output/run_info_workbook.txt      MD5 of the workbook and the derived files
 #           everything R/preprocess.R writes; then R/start_anca.R (session record + aNCA)
@@ -27,6 +27,8 @@ prepare_workbook <- function() {
   }
   message("Reading the PK workbook ", WORKBOOK, " ...")
   wbd <- read_lab_workbook(WORKBOOK, base_cfg)
+  message(sprintf("  %s, t½phys %g %s (%s)", wbd$study$nuclide$name, wbd$study$nuclide$half_life,
+                  wbd$study$nuclide$half_life_unit, wbd$study$nuclide$source))
   message(sprintf("  %d subject(s), %d samples (%s)", nrow(wbd$dosing), nrow(wbd$samples),
                   paste(names(table(wbd$samples$MATRIX)), table(wbd$samples$MATRIX), collapse = ", ")))
 
@@ -38,6 +40,7 @@ prepare_workbook <- function() {
   raw <- yaml::read_yaml("config/config.yml")
   raw$study$studyid <- wbd$study$studyid
   raw$study$drug <- wbd$study$drug
+  raw$nuclide <- wbd$study$nuclide          # chosen in the workbook; half-life from config/nuclides.csv
   raw$input <- list(format = "concentrations", concentrations = f_conc, concentrations_dosing = f_dose,
                     conc_unit = "kBq/mL", decay_corrected_to_injection = FALSE)
   f_cfg <- file.path(STUDY_DIR, "config_study.yml")

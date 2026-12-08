@@ -97,7 +97,8 @@ If R says it cannot write to the library during step 4, create the user library 
 ## Repository layout
 
 ```
-config/config.yml           nuclide half-life, decay correction on/off, BLQ rule, LLOQ, units, NCA settings
+config/config.yml           nuclide (scripted runs), decay correction on/off, BLQ rule, LLOQ, units, NCA settings
+config/nuclides.csv         radionuclide list: physical half-lives from ICRP Publication 107 (Table A.1, with page)
 templates/                  CSV templates for both input formats (concentrations, gamma counts) + dosing,
                             pk_lab_workbook.xlsx (lab PK workbook, 12 subjects; make_pk_lab_workbook.R)
 data-raw/dummy_pk_lab_workbook.xlsx  the synthetic study entered in the lab PK workbook
@@ -132,6 +133,11 @@ data/, output/              generated, git-ignored
 * **Counts → activity concentration (format `gamma_counts`):**
   `MBq/mL = (GROSS_COUNTS / COUNT_TIME_MIN − BACKGROUND_CPM) / CAL_CPM_PER_BQ × DILUTION_FACTOR / aliquot mL / 10⁶`.
   Aliquot weight is converted with the matrix density if no volume is given.
+* **Physical half-life (t½phys):** from `config/nuclides.csv`, the values of ICRP Publication 107
+  (2008), Table A.1, with the page of each value. The PK workbook offers these nuclides as a list;
+  scripted runs use `nuclide: name` in `config/config.yml`. The value and its source are written
+  into every `run_info_*.txt`. PKNCA and aNCA do not use t½phys: onc-pknca applies it in the decay
+  correction, the net injected activity and the derived t½ (below).
 * **Decay correction (two steps):**
   1. always from counting time back to the time the sample left the body (blood/plasma: sampling
      time, urine: end of collection). Decay in the tube is an artefact of when the lab counted.

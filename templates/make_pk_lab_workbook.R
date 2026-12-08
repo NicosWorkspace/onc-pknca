@@ -11,6 +11,8 @@ source("R/lab_workbook.R")
 COL <- list(req = "FFFFD9B3", opt = "FFEDEDED", calc = "FFF7F7F7", head = "FFDDEBF7", block = "FF1F4E79",
             missing = "FFFFC7CE")
 DT_FMT <- "dd.mm.yyyy hh:mm"
+NUC_COLS <- c("R", "S", "T", "U")   # Subject: hidden radionuclide list (name, half-life, unit, half-life in h)
+NUC_FIRST_ROW <- 4L
 # Typed as year-month-day, Excel recognises a date in every Windows regional format; dd.mm.yyyy only in German.
 DATE_HINT <- "Dates: type e.g. 2024-02-06 11:30 (year-month-day); they are shown as 06.02.2024 11:30."
 
@@ -38,7 +40,7 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
     wb$add_data_validation(sheet, dims = dims, type = "decimal", operator = "greaterThanOrEqual", value = 0,
                            error_title = what, error = "Enter a number (0 or larger)")
   }
-  hl <- cfg$nuclide$half_life_h
+
 
   # ---- Subject ---------------------------------------------------------------------------------
   s <- "Subject"
@@ -53,13 +55,29 @@ build_lab_workbook <- function(path, cfg, example = NULL) {
   st <- LAB_WB$study
   txt(s, paste0("A", st[["studyid"]]), c("Study ID", "Drug", "Radionuclide", "t½phys (h)"))
   bold(s, rng("A", st[["studyid"]], st[["half_life_h"]]))
-  txt(s, paste0("B", st[["nuclide"]]), cfg$nuclide$name)
-  txt(s, paste0("B", st[["half_life_h"]]), hl)
-  txt(s, paste0("C", st[["nuclide"]]), "set by the system (config/config.yml)")
-  txt(s, paste0("C", st[["half_life_h"]]), sprintf("%s: %g %s", cfg$nuclide$name, cfg$nuclide$half_life, cfg$nuclide$half_life_unit))
+  # Radionuclide: chosen from the list (config/nuclides.csv, ICRP Publication 107), kept in the hidden
+  # columns NUC_COLS of this sheet. t½phys (h) is looked up for the display formulas; R takes the
+  # half-life from config/nuclides.csv, not from the workbook.
+  nuc <- read_nuclides()
+  nr <- NUC_FIRST_ROW + seq_len(nrow(nuc)) - 1
+  nuc_rng <- sprintf("$%s$%d:$%s$%d", NUC_COLS[1], min(nr), NUC_COLS[4], max(nr))
+  txt(s, sprintf("%s%d", NUC_COLS[1], NUC_FIRST_ROW - 1), "Radionuclide list (ICRP Publication 107, Table A.1)")
+  wb$add_data(s, x = data.frame(nuc$NUCLIDE, nuc$HALF_LIFE, nuc$HALF_LIFE_UNIT, nuc$HALF_LIFE_H),
+              dims = sprintf("%s%d", NUC_COLS[1], NUC_FIRST_ROW), col_names = FALSE)
+  wb$set_col_widths(s, cols = NUC_COLS, widths = 10, hidden = TRUE)
+  nb <- paste0("B", st[["nuclide"]])
+  wb$add_data_validation(s, dims = nb, type = "list",
+                         value = sprintf("$%s$%d:$%s$%d", NUC_COLS[1], min(nr), NUC_COLS[1], max(nr)),
+                         error_title = "Radionuclide", error = "Choose the radionuclide from the list.",
+                         prompt_title = "Radionuclide", prompt = "Choose from the list")
+  wb$add_formula(s, x = sprintf('=IFERROR(VLOOKUP(%s,%s,4,FALSE),"")', nb, nuc_rng), dims = paste0("B", st[["half_life_h"]]))
+  wb$add_numfmt(s, dims = paste0("B", st[["half_life_h"]]), numfmt = "0.000")
+  txt(s, paste0("C", st[["nuclide"]]), "choose from the list")
+  wb$add_formula(s, x = sprintf('=IFERROR(%1$s&": "&VLOOKUP(%1$s,%2$s,2,FALSE)&" "&VLOOKUP(%1$s,%2$s,3,FALSE)&" (ICRP 107)","")', nb, nuc_rng),
+                 dims = paste0("C", st[["half_life_h"]]))
   wb$add_font(s, dims = rng("C", st[["nuclide"]], st[["half_life_h"]]), italic = TRUE, color = openxlsx2::wb_color("FF808080"))
-  fill(s, rng("B", st[["studyid"]], st[["drug"]]), COL$req)
-  unlock(s, rng("B", st[["studyid"]], st[["drug"]]))
+  fill(s, rng("B", st[["studyid"]], st[["nuclide"]]), COL$req)
+  unlock(s, rng("B", st[["studyid"]], st[["nuclide"]]))
   wb$add_numfmt(s, dims = rng("B", st[["studyid"]], st[["drug"]]), numfmt = "@")
 
   sc <- LAB_WB$subj_cols
@@ -255,6 +273,7 @@ fill_example <- function(wb, ex) {
   st <- LAB_WB$study
   put_txt("Subject", paste0("B", st[["studyid"]]), ex$studyid)
   put_txt("Subject", paste0("B", st[["drug"]]), ex$drug)
+  put_txt("Subject", paste0("B", st[["nuclide"]]), ex$nuclide)
   conc <- ex$samples
   bp_nom <- sort(unique(conc$NOMINAL_TIME_H[conc$MATRIX != "URINE"]))
   ur_nom <- unique(conc[conc$MATRIX == "URINE", c("NOMINAL_START_H", "NOMINAL_TIME_H")])
@@ -318,7 +337,8 @@ message("wrote templates/pk_lab_workbook.xlsx")
 dummy_conc <- read_input("data-raw/dummy_concentrations.csv", numeric = INPUT_NUMERIC$concentrations)
 dummy_dose <- read_input("data-raw/dummy_dosing_concentrations.csv", numeric = INPUT_NUMERIC$concentrations_dosing)
 # Injection of subject k on 04.03.2024 08:00 + (k-1) weeks; sample date-times = injection + TIME_H.
-example <-list(studyid = cfg$study$studyid, drug = cfg$study$drug, half_life_h = cfg$nuclide$half_life_h,
+example <- list(studyid = cfg$study$studyid, drug = cfg$study$drug, nuclide = cfg$nuclide$name,
+                half_life_h = cfg$nuclide$half_life_h,
                 samples = dummy_conc, dosing = dummy_dose,
                 injection = as.POSIXct("2024-03-04 08:00:00", tz = "UTC") + (seq_len(nrow(dummy_dose)) - 1) * 7 * 86400)
 build_lab_workbook("data-raw/dummy_pk_lab_workbook.xlsx", cfg, example)

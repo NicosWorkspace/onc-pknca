@@ -7,10 +7,12 @@ study:
   param: "Total radioactivity"      # PARAM in the ADNCA file (gamma counting = parent + metabolites + free nuclide)
   paramcd: "TOTRAD"
 
+# Radionuclide for scripted runs (R/preprocess.R with CSV/xlsx tables). The physical half-life is
+# taken from config/nuclides.csv (ICRP Publication 107). Runs from the PK workbook use the
+# nuclide selected in the workbook instead. Only for a nuclide not in the list, give
+#   half_life: <value>  and  half_life_unit: s | min | h | d  here (source: this file).
 nuclide:
   name: "Lu-177"
-  half_life: 6.647                  # physical half-life (Lu-177: 6.647 d, NNDC/ENSDF)
-  half_life_unit: "d"               # s | min | h | d
 
 # Gamma counter samples are always decay-corrected from counting time back to the time the sample
 # existed in the body (blood/plasma: sampling time; urine: end of collection interval).

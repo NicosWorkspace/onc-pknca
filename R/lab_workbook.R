@@ -13,7 +13,8 @@
 # the reader uses the entered values and recalculates everything.
 
 LAB_WB <- list(
-  version = "onc-pknca PK workbook 1",
+  version = "onc-pknca PK workbook 2",     # 2: radionuclide chosen from a list (Subject!B6)
+  versions_read = c("onc-pknca PK workbook 1", "onc-pknca PK workbook 2"),   # 1: same cells, nuclide as text
   version_cell = "H1",                     # sheet Subject
   n_subjects = 12L, n_tp = 15L, n_urine = 8L,
   study = c(studyid = 4L, drug = 5L, nuclide = 6L, half_life_h = 7L),   # rows on Subject, value in B
@@ -74,10 +75,6 @@ as_number <- function(x) suppressWarnings(as.numeric(as_text(x)))
 # Plain-language error for users.
 wb_problem <- function(...) stop(paste0(...), call. = FALSE)
 fmt_dt <- function(x) format(x, "%d.%m.%Y %H:%M")
-nuclide_key <- function(x) {
-  x <- toupper(gsub("[^A-Za-z0-9]", "", x))
-  sub("^([0-9]+)([A-Z]+)$", "\\2\\1", x)               # 177LU -> LU177
-}
 
 # ---- reader --------------------------------------------------------------------------------------
 
@@ -99,7 +96,7 @@ read_lab_workbook <- function(path, cfg) {
                " missing. Use the template templates/pk_lab_workbook.xlsx.")
   }
   version <- as_text(wb_cell(wb, "Subject", LAB_WB$version_cell))
-  if (!identical(version, LAB_WB$version)) {
+  if (!isTRUE(version %in% LAB_WB$versions_read)) {
     wb_problem("The workbook was made from a different template version ('", version, "', expected '",
                LAB_WB$version, "'). Copy the data into a new workbook made from templates/pk_lab_workbook.xlsx.")
   }
@@ -110,12 +107,18 @@ read_lab_workbook <- function(path, cfg) {
   drug <- as_text(study$drug)
   if (is.na(studyid)) wb_problem("Sheet 'Subject': the Study ID (cell B", LAB_WB$study[["studyid"]], ") is empty.")
   if (is.na(drug)) wb_problem("Sheet 'Subject': the drug (cell B", LAB_WB$study[["drug"]], ") is empty.")
+  # The radionuclide selected in the workbook; its half-life comes from the nuclide list
+  # (config/nuclides.csv), never from the workbook cell next to it (display only).
   nuclide <- as_text(study$nuclide)
-  if (is.na(nuclide) || nuclide_key(nuclide) != nuclide_key(cfg$nuclide$name)) {
-    wb_problem("Sheet 'Subject': radionuclide '", nuclide, "' does not match the configured nuclide ",
-               cfg$nuclide$name, " (config/config.yml). Ask the system owner to set up the nuclide.")
+  if (is.na(nuclide)) {
+    wb_problem("Sheet 'Subject': choose the radionuclide in cell B", LAB_WB$study[["nuclide"]], " (list).")
   }
-  hl_h <- cfg$nuclide$half_life_h
+  nuc <- lookup_nuclide(nuclide)
+  if (is.null(nuc)) {
+    wb_problem("Sheet 'Subject': radionuclide '", nuclide, "' (cell B", LAB_WB$study[["nuclide"]],
+               ") is not in the nuclide list. Choose one from the list in that cell; for another nuclide ask the system owner.")
+  }
+  hl_h <- nuc$half_life * TIME_UNIT_TO_H[[nuc$half_life_unit]]
 
   # ---- subjects ----
   sc <- LAB_WB$subj_cols
@@ -265,8 +268,8 @@ read_lab_workbook <- function(path, cfg) {
   samples <- cbind(STUDYID = studyid, samples, stringsAsFactors = FALSE)
   rownames(samples) <- NULL
   dosing <- data.frame(STUDYID = studyid, USUBJID = usubjid(subj$id), SEX = toupper(subj$sex), AGE = subj$age,
-                       WEIGHT_KG = subj$weight, NUCLIDE = cfg$nuclide$name, DRUG = drug,
+                       WEIGHT_KG = subj$weight, NUCLIDE = nuc$name, DRUG = drug,
                        NET_INJECTED_MBQ = subj$dose, INFUSION_DURATION_MIN = subj$inf_min,
                        INJECTION_DATETIME = format(subj$inj, "%Y-%m-%d %H:%M:%S"), stringsAsFactors = FALSE)
-  list(samples = samples, dosing = dosing, study = list(studyid = studyid, drug = drug))
+  list(samples = samples, dosing = dosing, study = list(studyid = studyid, drug = drug, nuclide = nuc))
 }

@@ -6,13 +6,27 @@
 
 TIME_UNIT_TO_H <- c(s = 1 / 3600, min = 1 / 60, h = 1, d = 24)
 BLQ_RULES <- c("pre_zero_post_missing", "zero", "missing", "half_lloq")
+# Radionuclide list (ICRP Publication 107), relative to the project root (tests set an absolute path).
+if (!exists("NUCLIDES_CSV")) NUCLIDES_CSV <- "config/nuclides.csv"
 
 # Default: config/config.yml, or the file named in the environment variable ONC_PKNCA_CONFIG
 # (set by R/run_workbook.R for the study configuration derived from the PK workbook).
-load_config <- function(path = Sys.getenv("ONC_PKNCA_CONFIG", "config/config.yml")) {
+load_config <- function(path = Sys.getenv("ONC_PKNCA_CONFIG", "config/config.yml"),
+                        nuclides = NUCLIDES_CSV) {
   cfg <- yaml::read_yaml(path)
+  if (is.null(cfg$nuclide$half_life)) {
+    # The usual case: the half-life comes from the nuclide table.
+    nuc <- lookup_nuclide(cfg$nuclide$name, read_nuclides(nuclides))
+    if (is.null(nuc)) {
+      stop("Radionuclide '", cfg$nuclide$name, "' (", path, ") is not in ", nuclides,
+           ". Use a nuclide from the list, or give nuclide: half_life and half_life_unit in the configuration.")
+    }
+    cfg$nuclide <- nuc
+  } else if (is.null(cfg$nuclide$source)) {
+    cfg$nuclide$source <- paste("configuration", path)
+  }
   unit <- cfg$nuclide$half_life_unit
-  if (!unit %in% names(TIME_UNIT_TO_H)) {
+  if (!isTRUE(unit %in% names(TIME_UNIT_TO_H))) {
     stop("nuclide$half_life_unit must be one of: ", paste(names(TIME_UNIT_TO_H), collapse = ", "))
   }
   cfg$nuclide$half_life_h <- cfg$nuclide$half_life * TIME_UNIT_TO_H[[unit]]
@@ -27,6 +41,36 @@ load_config <- function(path = Sys.getenv("ONC_PKNCA_CONFIG", "config/config.yml
     is.numeric(cfg$nca$partial_auc_end_h), length(cfg$nca$partial_auc_end_h) == 1, cfg$nca$partial_auc_end_h > 0
   )
   cfg
+}
+
+# ---- radionuclides -----------------------------------------------------------------------------
+
+#' The radionuclide list config/nuclides.csv: physical half-lives from ICRP Publication 107
+#' (2008), Table A.1, with the page of each value.
+read_nuclides <- function(path = NUCLIDES_CSV) {
+  nuc <- utils::read.csv(path, stringsAsFactors = FALSE, strip.white = TRUE)
+  stopifnot(identical(names(nuc), c("NUCLIDE", "HALF_LIFE", "HALF_LIFE_UNIT", "SOURCE", "SOURCE_PAGE")),
+            is.numeric(nuc$HALF_LIFE), all(nuc$HALF_LIFE > 0), all(nuc$HALF_LIFE_UNIT %in% names(TIME_UNIT_TO_H)),
+            !anyDuplicated(nuclide_key(nuc$NUCLIDE)))
+  nuc$HALF_LIFE_H <- nuc$HALF_LIFE * TIME_UNIT_TO_H[nuc$HALF_LIFE_UNIT]
+  nuc
+}
+
+#' Spelling-independent key of a nuclide name: "Lu-177", "Lu177", "177Lu", "lu-177" -> "LU177";
+#' "Tc-99m", "99mTc" -> "TC99M".
+nuclide_key <- function(x) {
+  x <- gsub("[^A-Za-z0-9]", "", x)
+  x <- sub("^([0-9]+)(m?)([A-Za-z]+)$", "\\3\\1\\2", x)   # 177Lu -> Lu177, 99mTc -> Tc99m
+  toupper(x)
+}
+
+#' Nuclide entry of the list as used in the configuration (name, half_life, half_life_unit,
+#' source), or NULL if the nuclide is not in the list.
+lookup_nuclide <- function(name, nuc = read_nuclides()) {
+  i <- match(nuclide_key(name), nuclide_key(nuc$NUCLIDE))
+  if (length(name) != 1 || is.na(i)) return(NULL)
+  list(name = nuc$NUCLIDE[i], half_life = nuc$HALF_LIFE[i], half_life_unit = nuc$HALF_LIFE_UNIT[i],
+       source = sprintf("%s, p. %s", nuc$SOURCE[i], nuc$SOURCE_PAGE[i]))
 }
 
 #' Human-readable label of the decay-correction mode, written into every output table.
