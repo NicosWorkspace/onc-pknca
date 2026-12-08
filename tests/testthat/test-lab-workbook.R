@@ -93,9 +93,44 @@ test_that("input problems stop with a message naming sheet, subject and row", {
                "no nominal time for t2")
   expect_error(read_lab_workbook(edited_wb(function(wb) clear(wb, "urine", sprintf("H%d", lab_block_start(1, "urine") + 3))), cfg),
                "Sheet 'urine', subject 001, interval u2 .*urine volume")
-  expect_error(read_lab_workbook(edited_wb(function(wb) wb$add_data("Subject", x = "Y-90", dims = "B6")), cfg),
-               "does not match the configured nuclide")
+  expect_error(read_lab_workbook(edited_wb(function(wb) wb$add_data("Subject", x = "Xx-999", dims = "B6")), cfg),
+               "radionuclide 'Xx-999' [(]cell B6[)] is not in the nuclide list")
+  expect_error(read_lab_workbook(edited_wb(function(wb) clear(wb, "Subject", "B6")), cfg),
+               "choose the radionuclide in cell B6")
   expect_error(read_lab_workbook(edited_wb(function(wb) wb$add_data("Subject", x = "old", dims = LAB_WB$version_cell)), cfg),
                "different template version")
   expect_error(read_lab_workbook(tempfile(fileext = ".xlsx"), cfg), "was not found")
+})
+
+test_that("the radionuclide chosen in the workbook sets the half-life (from config/nuclides.csv)", {
+  lu <- read_lab_workbook(example_wb, cfg)
+  expect_equal(lu$study$nuclide$name, "Lu-177")
+  expect_equal(unique(lu$dosing$NUCLIDE), "Lu-177")
+  cu <- read_lab_workbook(edited_wb(function(wb) wb$add_data("Subject", x = "64Cu", dims = "B6")), cfg)
+  expect_equal(cu$study$nuclide[c("name", "half_life", "half_life_unit")],
+               list(name = "Cu-64", half_life = 12.7, half_life_unit = "h"))
+  expect_match(cu$study$nuclide$source, "ICRP Publication 107 .*p. 40")
+  # The concentrations are entered as measured (decay-corrected later in R/preprocess.R); in the
+  # workbook only the net dose uses the half-life: syringe 100 MBq measured 2 h before injection.
+  expect_equal(cu$samples, lu$samples)
+  r <- LAB_WB$subj_hdr + 1
+  sc <- LAB_WB$subj_cols
+  inj <- as_excel_datetime(wb_cell(openxlsx2::wb_load(example_wb), "Subject", paste0(sc[["inj"]], r)))
+  syringe <- function(nuclide) edited_wb(function(wb) {
+    wb$add_data("Subject", x = nuclide, dims = "B6")
+    wb$add_data("Subject", x = 100, dims = paste0(sc[["pre_mbq"]], r))
+    wb$add_data("Subject", x = as.numeric(inj - 2 * 3600) / 86400 + 25569, dims = paste0(sc[["pre_dt"]], r))
+    clear(wb, "Subject", paste0(sc[["res_mbq"]], r, ":", sc[["res_dt"]], r))
+  })
+  for (n in c("Cu-64", "Lu-177")) {
+    expect_equal(read_lab_workbook(syringe(n), cfg)$dosing$NET_INJECTED_MBQ[1],
+                 100 * exp(-log(2) / lookup_nuclide(n)$half_life / c(h = 1, d = 24)[[lookup_nuclide(n)$half_life_unit]] * 2),
+                 tolerance = 1e-6)
+  }
+})
+
+test_that("workbooks of layout version 1 (nuclide typed as text) are still read", {
+  v1 <- read_lab_workbook(edited_wb(function(wb) wb$add_data("Subject", x = "onc-pknca PK workbook 1",
+                                                             dims = LAB_WB$version_cell)), cfg)
+  expect_equal(v1, read_lab_workbook(example_wb, cfg))
 })

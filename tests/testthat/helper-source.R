@@ -1,6 +1,8 @@
 # Source the project code (not a package) into the global environment, where PKNCA can find the
 # registered imputation method by name.
 project_root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
+# The project code is sourced into the global environment; it finds the nuclide list here.
+assign("NUCLIDES_CSV", file.path(project_root, "config", "nuclides.csv"), envir = globalenv())
 source(file.path(project_root, "R", "functions.R"))
 source(file.path(project_root, "R", "nca.R"))
 source(file.path(project_root, "R", "io.R"))

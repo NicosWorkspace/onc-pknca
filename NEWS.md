@@ -5,6 +5,29 @@ Each release states its change level (Major / Minor / Patch, see
 (SOP 21 CFR Part 11 §6.5.6.5). These notes are the release notes the change impact assessment
 (F-CS-05) is based on.
 
+## 0.2.0
+
+Change level: Minor (new function: radionuclide list).
+GxP-relevant functions affected: physical half-life used in the decay correction, the net injected
+activity and the derived biological/effective t½ (source of the value). For Lu-177 the value is
+unchanged (6.647 d) and the outputs are identical to 0.1.3. Under the 1.x rules, check this change
+against "new nuclide workflow" (Major) in docs/VERSIONING.md.
+
+* Radionuclide list `config/nuclides.csv`: physical half-lives of 23 nuclides used in
+  theranostics (F-18, Sc-44, Sc-47, Cu-64, Cu-67, Ga-67, Ga-68, Y-90, Zr-89, Tc-99m, In-111,
+  I-123, I-124, I-131, Tb-152, Tb-155, Tb-161, Lu-177, Pb-212, Bi-213, Ra-223, Ac-225, Th-227)
+  from ICRP Publication 107 (2008), Table A.1, each with its page. Spot checks in
+  `tests/testthat/test-nuclides.R`.
+* PK workbook (layout version 2): the radionuclide (Subject!B6) is chosen from a list; t½phys and
+  its source are shown next to it. One installation can be used for studies with different
+  nuclides. Workbooks of layout version 1 (radionuclide typed as text) are still read.
+* The half-life is always taken from `config/nuclides.csv` (workbook runs: the nuclide chosen in the
+  workbook; scripted runs: `nuclide: name` in `config/config.yml`). A nuclide not in the list can
+  still be given with `half_life` and `half_life_unit` in the configuration.
+* `run_info_*.txt` state the source of the half-life and the MD5 of `config/nuclides.csv`.
+
+Components: unchanged.
+
 ## 0.1.3
 
 Change level: Patch (template texts, a crash fix for empty summaries; workbook layout version and

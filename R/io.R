@@ -78,6 +78,7 @@ write_run_info <- function(path, cfg, inputs, step) {
   versions <- vapply(pkgs, function(p) {
     if (requireNamespace(p, quietly = TRUE)) as.character(utils::packageVersion(p)) else "not installed"
   }, character(1))
+  if (file.exists(NUCLIDES_CSV)) inputs <- unique(c(inputs, NUCLIDES_CSV))   # source of the half-life
   md5 <- tools::md5sum(inputs)
   lines <- c(
     paste("Step:", step),
@@ -87,7 +88,8 @@ write_run_info <- function(path, cfg, inputs, step) {
     paste0("Package ", pkgs, ": ", versions),
     paste("Decay correction:", decay_label(cfg$decay_correction$to_injection)),
     paste0("Physical half-life used: ", cfg$nuclide$half_life, " ", cfg$nuclide$half_life_unit,
-           " (", signif(cfg$nuclide$half_life_h, 6), " h), nuclide ", cfg$nuclide$name),
+           " (", signif(cfg$nuclide$half_life_h, 6), " h), nuclide ", cfg$nuclide$name,
+           ", source: ", cfg$nuclide$source),
     "",
     "Input files (MD5):",
     paste0("  ", names(md5), "  ", md5),
